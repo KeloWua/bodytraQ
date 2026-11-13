@@ -286,6 +286,9 @@ export default function Timeline({
               )}
             </div>
           )}
+          {current?.notes && (
+            <p className="mt-2 px-4 text-xs italic text-zinc-500">{current.notes}</p>
+          )}
         </div>
       </header>
 
