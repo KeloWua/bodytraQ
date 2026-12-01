@@ -1,10 +1,11 @@
 "use client";
 
 import { useMemo, useState } from "react";
-import type { CheckIn, Settings } from "@/lib/db";
+import type { CheckIn, Settings, ViewProfile } from "@/lib/db";
+import BeforeAfter from "./BeforeAfter";
 import { IconBulb, IconChart } from "./icons";
 import { MEASUREMENT_FIELDS, bmi, fmtDate, spansMultipleYears, todayISO, type MeasurementKey } from "@/lib/utils";
-import { buildTips, consistency, measureChanges, trendLine, weeklyRate } from "@/lib/insights";
+import { buildTips, fmtDelta, consistency, measureChanges, trendLine, weeklyRate } from "@/lib/insights";
 
 type RangeKey = "1M" | "3M" | "6M" | "1A" | "Todo";
 type MetricKey = "weight" | MeasurementKey;
@@ -22,17 +23,20 @@ function kgToDisplay(kg: number, unit: "kg" | "lb"): number {
 }
 
 function fmtValue(value: number, unitLabel: string): string {
-  const rounded = Math.round(value * 10) / 10;
-  return `${rounded} ${unitLabel}`;
+  return `${value.toLocaleString("es-ES", { maximumFractionDigits: 1 })} ${unitLabel}`;
 }
 
 
 export default function EvolutionView({
   checkIns,
   settings,
+  views,
+  onCompare,
 }: {
   checkIns: CheckIn[];
   settings: Settings;
+  views: ViewProfile[];
+  onCompare: () => void;
 }) {
   const [range, setRange] = useState<RangeKey>("Todo");
   const [metric, setMetric] = useState<MetricKey>("weight");
@@ -115,6 +119,8 @@ export default function EvolutionView({
     <div className="flex min-h-full flex-col px-4 pt-6 pb-4">
       <h2 className="mb-4 text-xl font-bold tracking-tight">Evolución</h2>
 
+      <BeforeAfter checkIns={checkIns} views={views} settings={settings} onCompare={onCompare} />
+
       {/* Selector de métrica */}
       <div className="mb-3 flex flex-wrap gap-2">
         <button
@@ -183,7 +189,7 @@ export default function EvolutionView({
           <p className="text-2xl font-bold">{fmtValue(currentValue, unitLabel)}</p>
           {delta != null && (
             <p className="mt-1 text-sm text-zinc-400">
-              {delta >= 0 ? `+${fmtValue(delta, unitLabel)}` : fmtValue(delta, unitLabel)}{" "}
+              {fmtDelta(delta)} {unitLabel}{" "}
               desde el inicio
             </p>
           )}
@@ -238,7 +244,7 @@ export default function EvolutionView({
             <div>
               <dt className="text-[11px] text-zinc-500">Ritmo de {metricLabel.toLowerCase()}</dt>
               <dd className="text-base font-semibold tabular-nums">
-                {rate == null ? "—" : `${rate > 0 ? "+" : ""}${rate.toFixed(1)} ${unitLabel}/sem`}
+                {rate == null ? "—" : `${fmtDelta(rate)} ${unitLabel}/sem`}
               </dd>
               <dd className="text-[11px] text-zinc-500">{rate == null ? "Necesita 3 registros en 10+ días" : "Últimas 4 semanas"}</dd>
             </div>
@@ -256,7 +262,7 @@ export default function EvolutionView({
               <ul className="flex flex-wrap gap-2">
                 {changes.map((c) => (
                   <li key={c.key} className="rounded-full bg-zinc-800 px-3 py-1 text-xs tabular-nums text-zinc-200 ring-1 ring-white/10">
-                    {c.label} {c.delta > 0 ? "+" : ""}{c.delta} cm
+                    {c.label} {fmtDelta(c.delta)} cm
                   </li>
                 ))}
               </ul>
@@ -331,7 +337,7 @@ function MetricChart({
     });
   };
 
-  const fmtAxis = (v: number) => `${Math.round(v * 10) / 10}`;
+  const fmtAxis = (v: number) => v.toLocaleString("es-ES", { maximumFractionDigits: 1 });
 
   return (
     <div className="w-full overflow-hidden">

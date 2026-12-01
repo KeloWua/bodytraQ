@@ -2,6 +2,14 @@
 
 Registro corto de decisiones para no volver a discutirlas. La más reciente va arriba.
 
+## 2026-12-02 — Inicio más visual
+
+- **Cabecera de Fotos:** fecha en grande, «Semana N» del seguimiento y el peso con su cambio respecto al registro anterior y desde el inicio. Los cambios se muestran neutros (sin verde/rojo): bajar no siempre es el objetivo.
+- **Tira de miniaturas** con todas las fechas (foto de la primera vista). Se cargan solo miniaturas, de la más reciente a la más antigua.
+- **«Antes y ahora»** al abrir Evolución: primera y última foto de la primera vista con fotos en 2 registros o más.
+- **Aviso de copia en una línea.** La explicación completa sigue en Ajustes.
+- **Números con coma decimal** (es-ES) en toda la app.
+
 ## 2026-12-01 — Datos a salvo, análisis y consejos
 
 - **"Tus datos a salvo"** en Ajustes: integridad, copia, instalación, protección contra borrado y bloqueo, cada uno explicado. En Fotos solo se muestra el aviso más importante, y se puede posponer 3 días.

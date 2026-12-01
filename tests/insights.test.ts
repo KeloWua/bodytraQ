@@ -114,3 +114,15 @@ describe("integridad", () => {
     expect(orphansToDelete(["a.jpg", "b.jpg"], new Set(["a.jpg"]))).toEqual(["b.jpg"]);
   });
 });
+
+describe("contexto del registro", () => {
+  it("semana, cambio vs anterior con peso y vs inicio", async () => {
+    const { checkInContext, fmtDelta } = await import("../src/lib/insights");
+    const data = [ci("2026-01-01", 84), ci("2026-01-05", null), ci("2026-01-10", 83.2), ci("2026-01-20", 82.9)];
+    expect(checkInContext(data, 0)).toEqual({ week: 1, daysFromStart: 0, weightDeltaPrev: null, weightDeltaStart: null });
+    expect(checkInContext(data, 2)).toMatchObject({ week: 2, weightDeltaPrev: -0.8, weightDeltaStart: -0.8 });
+    expect(checkInContext(data, 3)).toMatchObject({ week: 3, daysFromStart: 19, weightDeltaPrev: -0.3, weightDeltaStart: -1.1 });
+    expect(checkInContext(data, 1)).toMatchObject({ weightDeltaPrev: null, weightDeltaStart: null });
+    expect([fmtDelta(-1.1), fmtDelta(0.4), fmtDelta(0.01)]).toEqual(["−1,1", "+0,4", "±0"]);
+  });
+});

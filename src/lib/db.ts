@@ -493,3 +493,40 @@ export async function drainOutbox(): Promise<void> {
 }
 
 export default db;
+
+// Foto "portada" de cada registro: la de la primera vista (segun su orden) que
+// tenga foto. Una sola consulta para toda la tira de miniaturas.
+export async function coverPhotos(viewOrder: string[]): Promise<Map<string, Photo>> {
+  const rank = new Map(viewOrder.map((id, i) => [id, i]));
+  const rows = await db.photos.filter((p) => !p.deleted_at && rank.has(p.view_profile_id)).toArray();
+  const out = new Map<string, Photo>();
+  for (const p of rows) {
+    const prev = out.get(p.check_in_id);
+    if (!prev || rank.get(p.view_profile_id)! < rank.get(prev.view_profile_id)!) out.set(p.check_in_id, p);
+  }
+  return out;
+}
+
+// "Antes y ahora": primera y ultima foto de la primera vista (en su orden) que
+// tenga foto en al menos dos registros distintos.
+export async function firstAndLastPhotos(
+  viewOrder: string[],
+  checkIns: CheckIn[],
+): Promise<{ viewId: string; first: { photo: Photo; checkIn: CheckIn }; last: { photo: Photo; checkIn: CheckIn } } | null> {
+  const rows = await db.photos.filter((p) => !p.deleted_at).toArray();
+  const key = (c: string, v: string) => `${c}|${v}`;
+  const byKey = new Map(rows.map((p) => [key(p.check_in_id, p.view_profile_id), p]));
+  const sorted = [...checkIns].sort((a, b) => a.date.localeCompare(b.date));
+  for (const viewId of viewOrder) {
+    const withPhoto = sorted.filter((c) => byKey.has(key(c.id, viewId)));
+    if (withPhoto.length < 2) continue;
+    const a = withPhoto[0];
+    const b = withPhoto[withPhoto.length - 1];
+    return {
+      viewId,
+      first: { photo: byKey.get(key(a.id, viewId))!, checkIn: a },
+      last: { photo: byKey.get(key(b.id, viewId))!, checkIn: b },
+    };
+  }
+  return null;
+}
