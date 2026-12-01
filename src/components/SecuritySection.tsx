@@ -30,7 +30,7 @@ export default function SecuritySection({
   const [err, setErr] = useState<string | null>(null);
 
   const inputCls =
-    "w-full rounded-xl bg-zinc-800/70 px-4 py-2.5 text-sm ring-1 ring-white/10 outline-none focus:ring-lime-400";
+    "w-full rounded-xl bg-zinc-800/70 px-4 min-h-11 py-2.5 text-sm ring-1 ring-white/10 outline-none focus:ring-accent";
 
   async function run(fn: () => Promise<void>, okMsg: string) {
     setBusy(true);
@@ -76,7 +76,7 @@ export default function SecuritySection({
               autoComplete="new-password"
               value={pw1}
               onChange={(e) => setPw1(e.target.value)}
-              placeholder="Contraseña (mín. 6 caracteres)"
+              placeholder="Contraseña (mín. 8 caracteres)"
               className={inputCls}
             />
             <input
@@ -95,7 +95,7 @@ export default function SecuritySection({
             >
               <span
                 className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md ring-1 transition ${
-                  understood ? "border-transparent bg-lime-400 text-black" : "border-transparent bg-zinc-800 ring-white/15"
+                  understood ? "border-transparent bg-accent text-on-accent" : "border-transparent bg-zinc-800 ring-white/15"
                 }`}
               >
                 {understood && (
@@ -109,9 +109,9 @@ export default function SecuritySection({
               </span>
             </button>
             <button
-              disabled={busy || pw1.length < 6 || pw1 !== pw2 || !understood}
+              disabled={busy || pw1.length < 8 || pw1 !== pw2 || !understood}
               onClick={() => void run(() => enableProtection(pw1), "Protección activada. Tus fotos y notas ya están cifradas.")}
-              className="w-full rounded-full bg-lime-400 py-2.5 text-sm font-bold text-black transition active:scale-95 disabled:opacity-50"
+              className="w-full rounded-full bg-accent min-h-11 py-2.5 text-sm font-bold text-on-accent transition active:scale-95 disabled:opacity-50"
             >
               {busy ? "Cifrando tus datos…" : "Activar protección"}
             </button>
@@ -131,7 +131,7 @@ export default function SecuritySection({
               lock();
               onLocked();
             }}
-            className="mb-3 w-full rounded-full bg-zinc-800 py-2.5 text-sm font-medium ring-1 ring-white/10 transition active:scale-95"
+            className="mb-3 w-full rounded-full bg-zinc-800 min-h-11 py-2.5 text-sm font-medium ring-1 ring-white/10 transition active:scale-95"
           >
             Bloquear ahora
           </button>
@@ -150,7 +150,7 @@ export default function SecuritySection({
               autoComplete="new-password"
               value={pw1}
               onChange={(e) => setPw1(e.target.value)}
-              placeholder="Nueva contraseña (mín. 6)"
+              placeholder="Nueva contraseña (mín. 8)"
               className={inputCls}
             />
             <input
@@ -162,9 +162,9 @@ export default function SecuritySection({
               className={inputCls}
             />
             <button
-              disabled={busy || !pwOld || pw1.length < 6 || pw1 !== pw2}
+              disabled={busy || !pwOld || pw1.length < 8 || pw1 !== pw2}
               onClick={() => void run(() => changePassword(pwOld, pw1), "Contraseña cambiada y datos recifrados.")}
-              className="w-full rounded-full bg-zinc-800 py-2.5 text-sm font-medium ring-1 ring-white/10 transition active:scale-95 disabled:opacity-50"
+              className="w-full rounded-full bg-zinc-800 min-h-11 py-2.5 text-sm font-medium ring-1 ring-white/10 transition active:scale-95 disabled:opacity-50"
             >
               {busy ? "Recifrando…" : "Cambiar contraseña"}
             </button>
@@ -180,14 +180,14 @@ export default function SecuritySection({
                 if (window.confirm("¿Descifrar todos los datos y desactivar la protección?"))
                   void run(() => disableProtection(pwOld), "Protección desactivada. Datos descifrados.");
               }}
-              className="w-full rounded-full bg-red-500/10 py-2.5 text-sm font-medium text-red-300 ring-1 ring-red-500/30 transition active:scale-95 disabled:opacity-50"
+              className="w-full rounded-full bg-red-500/10 min-h-11 py-2.5 text-sm font-medium text-red-300 ring-1 ring-red-500/30 transition active:scale-95 disabled:opacity-50"
             >
               Desactivar y descifrar
             </button>
           </div>
         </>
       )}
-      {msg && <p className="mt-3 text-xs text-lime-300">{msg}</p>}
+      {msg && <p className="mt-3 text-xs text-accent-strong">{msg}</p>}
       {err && <p className="mt-3 text-xs text-red-400">{err}</p>}
     </section>
   );

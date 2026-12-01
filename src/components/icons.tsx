@@ -56,6 +56,26 @@ export const IconPhoto = (p: P) =>
   </>);
 export const IconPencil = (p: P) =>
   base(p, <path d="M17 3a2.8 2.8 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z" />);
+export const IconTimer = (p: P) =>
+  base(p, <>
+    <circle cx="12" cy="12" r="9" />
+    <path d="M12 7v5l3 3" />
+  </>);
+
+export const IconCompare = (p: P) =>
+  base(p, <>
+    <rect x="3" y="3" width="10" height="10" rx="1" />
+    <rect x="11" y="11" width="10" height="10" rx="1" />
+  </>);
+
+export const IconChart = (p: P) =>
+  base(p, <>
+    <path d="M3 20h18" />
+    <path d="M6 16v4" />
+    <path d="M10 12v8" />
+    <path d="M14 8v12" />
+    <path d="M18 4v16" />
+  </>);
 
 export function IconLock({ className }: { className?: string }) {
   return (

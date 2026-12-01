@@ -6,3 +6,10 @@ next-env.d.ts
 .DS_Store
 .env*
 media/
+
+# Nunca versionar fotos ni copias de usuario
+*.heic
+*.heif
+*.zip
+backups/
+fotos/

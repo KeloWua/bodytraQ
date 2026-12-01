@@ -4,10 +4,16 @@ import { useCallback, useEffect, useRef, useState } from "react";
 import db, {
   activeViews,
   defaultSettings,
+  deleteForever,
+  drainOutbox,
   ensureSeed,
   getSettings,
   listCheckIns,
+  listTrashed,
+  moveToTrash,
   photosOf,
+  purgeExpired,
+  restoreCheckIn,
   upsertCheckIn,
   type CheckIn,
   type Photo,
@@ -15,25 +21,44 @@ import db, {
   type Stroke,
   type ViewProfile,
 } from "@/lib/db";
-import { opfsSupported, storageEstimate, sweepOrphans, objectUrl, type Quota } from "@/lib/storage";
+import { opfsSupported, storageEstimate, sweepOrphans, objectUrl, requestPersistence, type Quota } from "@/lib/storage";
 import { processImageFile } from "@/lib/images";
 import { savePhoto, updatePhotoTransform } from "@/lib/photos";
 import { nowISO, uuid } from "@/lib/utils";
 import Timeline from "@/components/Timeline";
 import CheckInForm from "@/components/CheckInForm";
 import SettingsSheet from "@/components/SettingsSheet";
+import TrashView from "@/components/TrashView";
 import LockScreen from "@/components/LockScreen";
 import { hasSession, lock, protectionEnabled } from "@/lib/crypto";
 import PhotoAligner from "@/components/PhotoAligner";
 import GuideEditor from "@/components/GuideEditor";
+import CameraCapture from "@/components/CameraCapture";
+import CompareSheet from "@/components/CompareSheet";
+import BottomNav from "@/components/BottomNav";
+import DateSlider from "@/components/DateSlider";
+import EvolutionView from "@/components/EvolutionView";
+import { IconCamera, IconPhoto, IconPlus } from "@/components/icons";
 
 type Modal =
   | { kind: "none" }
   | { kind: "checkin"; editing?: CheckIn }
   | { kind: "settings" }
-  | { kind: "align"; checkInId: string; viewId: string; file: File }
+  | { kind: "trash" }
+  | { kind: "addchoice"; viewId: string }
+  | { kind: "camera"; checkInId: string; viewId: string }
+  | { kind: "align"; checkInId: string; viewId: string; file: File; fromGallery?: boolean }
   | { kind: "realign"; photo: Photo }
-  | { kind: "guides"; view: ViewProfile };
+  | { kind: "guides"; view: ViewProfile }
+  | { kind: "compare" };
+
+// Toast de deshacer tras mover a papelera.
+interface UndoToast {
+  checkInId: string;
+  toastId: number; // identificador unico para comparar en setTimeout
+}
+
+type Tab = "fotos" | "evolucion";
 
 export default function Page() {
   const [ready, setReady] = useState(false);
@@ -45,6 +70,7 @@ export default function Page() {
   const [views, setViews] = useState<ViewProfile[]>([]);
   const [checkIns, setCheckIns] = useState<CheckIn[]>([]);
   const [index, setIndex] = useState(0);
+  const [tab, setTab] = useState<Tab>("fotos");
   const [modal, setModal] = useState<Modal>({ kind: "none" });
   const [refreshKey, setRefreshKey] = useState(0);
   const [realign, setRealign] = useState<{ previewUrl: string } | null>(null);
@@ -60,8 +86,40 @@ export default function Page() {
     url: null,
     t: null,
   });
+  // Papelera
+  const [trashed, setTrashed] = useState<CheckIn[]>([]);
+  const [undoToast, setUndoToast] = useState<UndoToast | null>(null);
+  const toastCounter = useRef(0);
+  // Aviso tras subir desde la galeria: la foto original sigue alli (y quiza
+  // en iCloud/Google Fotos). Se puede silenciar para siempre.
+  const [galleryNotice, setGalleryNotice] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const pendingView = useRef<string | null>(null);
+
+  // Hook de ocultación de barra inferior al hacer scroll hacia abajo.
+  const [navHidden, setNavHidden] = useState(false);
+  const scrollYRef = useRef(0);
+  useEffect(() => {
+    const onScroll = () => {
+      const y = window.scrollY ?? 0;
+      const delta = y - scrollYRef.current;
+      if (delta > 8 && y > 48) {
+        setNavHidden(true);
+      } else if (delta < -8 || y < 8) {
+        setNavHidden(false);
+      }
+      scrollYRef.current = y;
+    };
+    window.addEventListener("scroll", onScroll, { passive: true });
+    return () => window.removeEventListener("scroll", onScroll);
+  }, []);
+
+  // Aplicar tema (oscuro/claro) al cambiar settings.
+  useEffect(() => {
+    const isLight = settings.theme === "light";
+    document.documentElement.classList.toggle("light", isLight);
+    localStorage.setItem("bt-theme", isLight ? "light" : "dark");
+  }, [settings.theme]);
 
   const reload = useCallback(async () => {
     const [s, v, c] = await Promise.all([getSettings(), activeViews(), listCheckIns()]);
@@ -72,12 +130,20 @@ export default function Page() {
     setRefreshKey((k) => k + 1);
   }, []);
 
-  // Arranque: seed, deteccion OPFS, limpieza de archivos huerfanos. Si la
-  // proteccion esta activa y no hay sesion, la pantalla de bloqueo va primero
-  // y los datos (notas cifradas incluidas) solo se cargan tras desbloquear.
+  // Arranque: seed, deteccion OPFS, drenaje de outbox, purga de papelera,
+  // limpieza de archivos huerfanos. Si la proteccion esta activa y no hay
+  // sesion, la pantalla de bloqueo va primero y los datos (notas cifradas
+  // incluidas) solo se cargan tras desbloquear. La purga usa solo metadatos
+  // no cifrados (deleted_at y fechas): no desencripta nada.
   useEffect(() => {
     (async () => {
       await ensureSeed();
+      // Drenar outbox SIEMPRE antes de purgar nuevos: completa cualquier
+      // purga interrumpida sin pedir contraseña.
+      await drainOutbox();
+      // Purga automatica de papelera a los 30 dias. Funciona con app bloqueada
+      // porque solo lee deleted_at (no cifrado) y borra filas.
+      await purgeExpired();
       const ok = await opfsSupported();
       setStorageOk(ok);
       if (ok) {
@@ -89,6 +155,7 @@ export default function Page() {
           if (p.original_path) referenced.add(p.original_path);
         }
         await sweepOrphans(referenced);
+        if (photos.length > 0) await requestPersistence();
         setQuota(await storageEstimate());
       }
       const prot = await protectionEnabled();
@@ -98,28 +165,35 @@ export default function Page() {
         setReady(true);
         return;
       }
-      const c = await listCheckIns();
+      const [c, t] = await Promise.all([listCheckIns(), listTrashed()]);
       setSettings(await getSettings());
       setViews(await activeViews());
       setCheckIns(c);
+      setTrashed(t);
       setIndex(Math.max(0, c.length - 1));
       setReady(true);
     })();
   }, []);
 
-  // Autobloqueo: si la app pasa mas de 5 minutos en segundo plano, al volver
-  // pide la contrasena de nuevo.
+  // Pantalla de privacidad: al pasar a segundo plano se difumina todo, asi
+  // la miniatura del selector de apps no ensena fotos.
+  // Autobloqueo: si la app pasa mas de N minutos (Ajustes) en segundo plano,
+  // al volver pide la contrasena de nuevo.
+  const autolockMs = (settings?.autolock_minutes ?? 1) * 60 * 1000;
   useEffect(() => {
     let hiddenAt: number | null = null;
+    const root = document.documentElement;
     const onVis = () => {
       if (document.visibilityState === "hidden") {
+        root.classList.add("bt-privacy");
         hiddenAt = Date.now();
         return;
       }
+      root.classList.remove("bt-privacy");
       void (async () => {
         if (
           hiddenAt !== null &&
-          Date.now() - hiddenAt > 5 * 60 * 1000 &&
+          Date.now() - hiddenAt > autolockMs &&
           (await protectionEnabled()) &&
           hasSession()
         ) {
@@ -129,19 +203,105 @@ export default function Page() {
         hiddenAt = null;
       })();
     };
+    const onBlur = () => root.classList.add("bt-privacy");
+    const onFocus = () => root.classList.remove("bt-privacy");
     document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
-  }, []);
+    window.addEventListener("pagehide", onBlur);
+    window.addEventListener("pageshow", onFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("pagehide", onBlur);
+      window.removeEventListener("pageshow", onFocus);
+    };
+  }, [autolockMs]);
 
   async function handleUnlocked() {
     setLocked(false);
     setProtection(true);
-    const c = await listCheckIns();
+    const [c, t] = await Promise.all([listCheckIns(), listTrashed()]);
     setSettings(await getSettings());
     setViews(await activeViews());
     setCheckIns(c);
+    setTrashed(t);
     setIndex(Math.max(0, c.length - 1));
     setRefreshKey((k) => k + 1);
+  }
+
+  // --- Papelera ---------------------------------------------------------------
+
+  async function handleMoveToTrash(checkInId: string) {
+    await moveToTrash(checkInId);
+    const id = ++toastCounter.current;
+    setUndoToast({ checkInId, toastId: id });
+    // Ocultar toast tras 5 segundos, solo si sigue siendo el mismo toast.
+    setTimeout(() => {
+      setUndoToast((prev) => (prev && prev.toastId === id ? null : prev));
+    }, 5000);
+    await reload();
+    const t = await listTrashed();
+    setTrashed(t);
+  }
+
+  async function handleUndoTrash(checkInId: string) {
+    setUndoToast(null);
+    const result = await restoreCheckIn(checkInId);
+    if (result.ok) {
+      await reload();
+      const t = await listTrashed();
+      setTrashed(t);
+    }
+  }
+
+  async function handleRestoreFromTrash(checkInId: string) {
+    const result = await restoreCheckIn(checkInId);
+    if (result.conflict) {
+      // Ya existe un activo con esa fecha: preguntar si se quiere sustituir.
+      const confirmReplace = window.confirm(
+        "Ya existe un registro activo para esa fecha. ¿Mover el actual a la papelera y restaurar este?"
+      );
+      if (!confirmReplace) return;
+      // Encuentra el activo que ocupa la fecha directamente de la DB.
+      const trashedItem = trashed.find((t) => t.id === checkInId);
+      if (!trashedItem) return;
+      const activeWithSameDate = await db.check_ins.get({ active_key: trashedItem.date });
+      if (activeWithSameDate) {
+        await moveToTrash(activeWithSameDate.id);
+      }
+      // Ahora restaura el de la papelera.
+      const result2 = await restoreCheckIn(checkInId);
+      if (result2.ok) {
+        await reload();
+        const t = await listTrashed();
+        setTrashed(t);
+      }
+    } else if (result.ok) {
+      await reload();
+      const t = await listTrashed();
+      setTrashed(t);
+    }
+  }
+
+  async function handleDeleteForever(checkInId: string) {
+    await deleteForever(checkInId);
+    // Drenar outbox inmediatamente para borrar archivos OPFS.
+    await drainOutbox();
+    const t = await listTrashed();
+    setTrashed(t);
+    await reload();
+  }
+
+  async function handleEmptyTrash() {
+    if (trashed.length === 0) return;
+    const confirmEmpty = window.confirm(
+      `¿Vaciar la papelera? Se eliminarán definitivamente ${trashed.length} registro(s) y sus fotos.`
+    );
+    if (!confirmEmpty) return;
+    for (const item of trashed) {
+      await deleteForever(item.id);
+    }
+    await drainOutbox();
+    setTrashed([]);
+    await reload();
   }
 
   async function changeSettings(patch: Partial<Settings>) {
@@ -184,7 +344,15 @@ export default function Page() {
     });
     URL.revokeObjectURL(alignData.previewUrl);
     setAlignData(null);
+    if (modal.fromGallery) {
+      try {
+        if (localStorage.getItem("bt-gallery-notice-off") !== "1") setGalleryNotice(true);
+      } catch {
+        setGalleryNotice(true);
+      }
+    }
     setModal({ kind: "none" });
+    void requestPersistence();
     setQuota(await storageEstimate());
     await reload();
   }
@@ -240,25 +408,111 @@ export default function Page() {
     return <LockScreen onUnlocked={handleUnlocked} />;
   }
 
+  const go = (delta: number) => {
+    const next = Math.min(checkIns.length - 1, Math.max(0, index + delta));
+    if (next !== index) setIndex(next);
+  };
+
   return (
-    <>
-      <Timeline
-        settings={settings}
-        views={views}
-        checkIns={checkIns}
-        index={index}
-        storageOk={storageOk}
-        onIndex={setIndex}
-        onAddPhoto={(viewId) => {
-          pendingView.current = viewId;
-          fileRef.current?.click();
-        }}
-        onEditPhoto={(photo) => setModal({ kind: "realign", photo })}
-        onNewCheckIn={() => setModal({ kind: "checkin" })}
-        onEditCheckIn={() => current && setModal({ kind: "checkin", editing: current })}
-        onOpenSettings={() => setModal({ kind: "settings" })}
-        refreshKey={refreshKey}
-      />
+    <div className="flex min-h-dvh flex-col">
+      <div className="flex-1 flex flex-col">
+        {tab === "fotos" && (
+          <Timeline
+            settings={settings}
+            views={views}
+            checkIns={checkIns}
+            index={index}
+            storageOk={storageOk}
+            onIndex={setIndex}
+            onAddPhoto={(viewId) => {
+              if (!current) return;
+              setModal({ kind: "addchoice", viewId });
+            }}
+            onEditPhoto={(photo) => setModal({ kind: "realign", photo })}
+            onNewCheckIn={() => setModal({ kind: "checkin" })}
+            onEditCheckIn={() => current && setModal({ kind: "checkin", editing: current })}
+            onMoveToTrash={(id) => current && current.id === id && handleMoveToTrash(id)}
+            onOpenSettings={() => setModal({ kind: "settings" })}
+            refreshKey={refreshKey}
+          />
+        )}
+        {tab === "evolucion" && (
+          <EvolutionView checkIns={checkIns} settings={settings} />
+        )}
+      </div>
+
+      {/* Footer sticky: nav contextual + barra de pestañas */}
+      <footer
+        className={`sticky bottom-0 z-30 transition-transform duration-200 ${
+          navHidden ? "translate-y-full" : ""
+        }`}
+      >
+        {/* Fila contextual: solo en Fotos y con registros */}
+        {tab === "fotos" && checkIns.length > 0 && (
+          <div className="flex items-center border-t border-white/5 bg-zinc-950/80 backdrop-blur-md px-4 py-2">
+            {settings.date_nav === "slider" ? (
+              <div className="flex min-w-0 flex-1 items-center">
+                <DateSlider
+                  checkIns={checkIns}
+                  index={index}
+                  onSelect={setIndex}
+                />
+                <button
+                  onClick={() => setModal({ kind: "checkin" })}
+                  aria-label="Nuevo registro"
+                  className="ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition active:scale-95"
+                >
+                  <IconPlus className="h-5 w-5" />
+                </button>
+              </div>
+            ) : (
+              <>
+                <div className="flex flex-1 items-center justify-between">
+                  <button
+                    onClick={() => go(-1)}
+                    disabled={index <= 0}
+                    aria-label="Fecha anterior"
+                    className="flex h-12 w-12 items-center justify-center rounded-full bg-zinc-900 ring-1 ring-white/10 transition active:scale-95 disabled:opacity-30"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+                      <path d="m15 18-6-6 6-6" />
+                    </svg>
+                  </button>
+                  <button
+                    onClick={() => setModal({ kind: "checkin" })}
+                    className="flex items-center gap-2 rounded-full bg-accent px-6 py-3.5 text-sm font-bold text-on-accent shadow-lg shadow-black/20 transition active:scale-95"
+                  >
+                    <IconPlus className="h-4 w-4" />
+                    Nuevo registro
+                  </button>
+                  <button
+                    onClick={() => go(1)}
+                    disabled={index >= checkIns.length - 1}
+                    aria-label="Fecha siguiente"
+                    className="flex h-12 w-12 items-center justify-center rounded-full bg-zinc-900 ring-1 ring-white/10 transition active:scale-95 disabled:opacity-30"
+                  >
+                    <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth={2} strokeLinecap="round" strokeLinejoin="round" className="h-5 w-5">
+                      <path d="m9 18 6-6-6-6" />
+                    </svg>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
+        )}
+        {/* Fila de pestañas */}
+        <div className="pb-[env(safe-area-inset-bottom)]">
+          <BottomNav
+            tab={tab === "fotos" ? "fotos" : "evolucion"}
+            onTab={(t) => {
+              if (t === "fotos" || t === "evolucion") setTab(t);
+            }}
+            onOpenCompare={() => setModal({ kind: "compare" })}
+            onOpenSettings={() => setModal({ kind: "settings" })}
+            compareDisabled={checkIns.length < 2}
+          />
+        </div>
+      </footer>
 
       <input
         ref={fileRef}
@@ -269,19 +523,21 @@ export default function Page() {
           const f = e.target.files?.[0];
           e.target.value = "";
           if (f && current && pendingView.current) {
-            setModal({ kind: "align", checkInId: current.id, viewId: pendingView.current, file: f });
+            setModal({ kind: "align", checkInId: current.id, viewId: pendingView.current, file: f, fromGallery: true });
           }
         }}
       />
 
       {modal.kind === "checkin" && (
         <CheckInForm
+          occupiedDates={checkIns.map((c) => c.date)}
           initialDate={modal.editing?.date}
           initialWeightKg={modal.editing?.weight_kg}
           initialNotes={modal.editing?.notes}
+          initialMeasurements={modal.editing ?? undefined}
           unit={settings.weight_unit}
-          onSave={async (date, weightKg, notes) => {
-            const row = await upsertCheckIn(date, weightKg, notes);
+          onSave={async (date, weightKg, notes, measurements) => {
+            const row = await upsertCheckIn(date, weightKg, notes, modal.editing?.id, measurements);
             setModal({ kind: "none" });
             await reload();
             const list = await listCheckIns();
@@ -299,6 +555,7 @@ export default function Page() {
           storageOk={storageOk}
           quota={quota}
           protection={protection}
+          trashedCount={trashed.length}
           onLocked={() => setLocked(true)}
           onSecurityChanged={async () => {
             setProtection(await protectionEnabled());
@@ -349,6 +606,131 @@ export default function Page() {
             await reload();
           }}
           onClose={() => setModal({ kind: "none" })}
+          onOpenTrash={() => setModal({ kind: "trash" })}
+        />
+      )}
+
+      {modal.kind === "trash" && (
+        <TrashView
+          trashed={trashed}
+          onRestore={handleRestoreFromTrash}
+          onDeleteForever={handleDeleteForever}
+          onEmptyTrash={handleEmptyTrash}
+          onClose={() => setModal({ kind: "none" })}
+        />
+      )}
+
+      {/* Toast de deshacer tras mover a papelera */}
+      {undoToast && (
+        <div className="fixed inset-x-0 bottom-6 z-50 flex justify-center pointer-events-none">
+          <div className="pointer-events-auto flex items-center gap-3 rounded-2xl bg-zinc-800/95 px-5 py-3 ring-1 ring-white/10 shadow-xl backdrop-blur-sm">
+            <span className="text-sm text-zinc-200">
+              Movido a la papelera
+            </span>
+            <button
+              onClick={() => handleUndoTrash(undoToast.checkInId)}
+              className="min-h-11 rounded-full bg-accent px-4 py-1.5 text-sm font-bold text-on-accent transition active:scale-95"
+            >
+              Deshacer
+            </button>
+          </div>
+        </div>
+      )}
+
+      {galleryNotice && (
+        <div className="fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 pointer-events-none">
+          <div
+            role="status"
+            className="pointer-events-auto w-full max-w-sm rounded-2xl bg-zinc-800/95 p-4 ring-1 ring-white/10 shadow-xl backdrop-blur-sm"
+          >
+            <p className="text-sm font-semibold text-zinc-100">Foto guardada en BodyTRAQ</p>
+            <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+              La original sigue en la galería de tu móvil y puede que también en iCloud o Google Fotos.
+              Si no quieres que esté ahí, bórrala de la galería y de su papelera.
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button
+                onClick={() => setGalleryNotice(false)}
+                className="min-h-11 flex-1 rounded-full bg-accent px-4 text-sm font-bold text-on-accent transition active:scale-95"
+              >
+                Entendido
+              </button>
+              <button
+                onClick={() => {
+                  try {
+                    localStorage.setItem("bt-gallery-notice-off", "1");
+                  } catch {}
+                  setGalleryNotice(false);
+                }}
+                className="min-h-11 flex-1 rounded-full bg-zinc-700 px-4 text-sm font-medium text-zinc-200 transition active:scale-95"
+              >
+                No volver a avisar
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
+
+      {modal.kind === "addchoice" && (
+        <div
+          className="fixed inset-0 z-50 flex items-end justify-center bg-black/70 backdrop-blur-sm"
+          onClick={() => setModal({ kind: "none" })}
+        >
+          <div
+            className="w-full max-w-md space-y-3 rounded-t-3xl bg-zinc-900 p-5 pb-8 ring-1 ring-white/10"
+            onClick={(e) => e.stopPropagation()}
+          >
+            <p className="text-center text-sm font-semibold">Añadir foto</p>
+            <button
+              onClick={() =>
+                current &&
+                setModal({ kind: "camera", checkInId: current.id, viewId: modal.viewId })
+              }
+              className="flex w-full items-center gap-3 rounded-2xl bg-zinc-800 p-4 text-left ring-1 ring-white/10 transition active:scale-[0.98]"
+            >
+              <IconCamera className="h-6 w-6 shrink-0 text-accent" />
+              <span>
+                <span className="block text-sm font-semibold">Cámara con guías</span>
+                <span className="block text-xs text-zinc-400">
+                  Cámara en directo con tus líneas encima para encuadrar igual.
+                </span>
+              </span>
+            </button>
+            <button
+              onClick={() => {
+                pendingView.current = modal.viewId;
+                setModal({ kind: "none" });
+                // El click va en el mismo gesto del usuario: diferirlo con
+                // setTimeout haria que iOS no abriese el selector de archivos.
+                fileRef.current?.click();
+              }}
+              className="flex w-full items-center gap-3 rounded-2xl bg-zinc-800 p-4 text-left ring-1 ring-white/10 transition active:scale-[0.98]"
+            >
+              <IconPhoto className="h-6 w-6 shrink-0 text-zinc-300" />
+              <span>
+                <span className="block text-sm font-semibold">Subir o hacer foto normal</span>
+                <span className="block text-xs text-zinc-400">
+                  Galería o cámara del sistema, como hasta ahora.
+                </span>
+              </span>
+            </button>
+          </div>
+        </div>
+      )}
+
+      {modal.kind === "camera" && (
+        <CameraCapture
+          viewId={modal.viewId}
+          guides={parseGuidesSafe(views.find((v) => v.id === modal.viewId)?.guides)}
+          onCapture={(file) =>
+            setModal({ kind: "align", checkInId: modal.checkInId, viewId: modal.viewId, file })
+          }
+          onCancel={() => setModal({ kind: "none" })}
+          onUseFile={() => {
+            pendingView.current = modal.viewId;
+            setModal({ kind: "none" });
+            fileRef.current?.click();
+          }}
         />
       )}
 
@@ -358,6 +740,7 @@ export default function Page() {
           baseWidth={alignData.width}
           baseHeight={alignData.height}
           guides={parseGuidesSafe(views.find((v) => v.id === modal.viewId)?.guides)}
+          viewId={modal.viewId}
           onSave={handleSaveAlign}
           onCancel={() => {
             URL.revokeObjectURL(alignData.previewUrl);
@@ -379,6 +762,7 @@ export default function Page() {
             offset_y: modal.photo.offset_y,
           }}
           guides={parseGuidesSafe(views.find((v) => v.id === modal.photo.view_profile_id)?.guides)}
+          viewId={modal.photo.view_profile_id}
           onSave={handleSaveRealign}
           onCancel={() => {
             URL.revokeObjectURL(realign.previewUrl);
@@ -429,7 +813,15 @@ export default function Page() {
           onCancel={() => setModal({ kind: "settings" })}
         />
       )}
-    </>
+
+      {modal.kind === "compare" && (
+        <CompareSheet
+          views={views}
+          checkIns={checkIns}
+          onClose={() => setModal({ kind: "none" })}
+        />
+      )}
+    </div>
   );
 }
 

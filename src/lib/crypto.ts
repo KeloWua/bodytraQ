@@ -252,6 +252,30 @@ export async function enableProtection(password: string): Promise<void> {
   await healPlaintext(sessionKey);
 }
 
+// Copia cifrada SIN activar la proteccion local: clave de datos nueva solo
+// para esta copia, envuelta con la contrasena de la copia. El ZIP resultante
+// tiene el mismo formato que el de un perfil protegido, asi que al importarlo
+// la app queda protegida con esa contrasena.
+export interface BackupSealer {
+  meta: ProtectionMeta;
+  sealBlob(blob: Blob): Promise<Blob>;
+  sealText(text: string): Promise<string>;
+}
+
+export async function createBackupSealer(password: string): Promise<BackupSealer> {
+  const raw = crypto.getRandomValues(new Uint8Array(32));
+  const salt = crypto.getRandomValues(new Uint8Array(16));
+  const w = await wrapDataKey(raw, await deriveKek(password, salt, ITERATIONS));
+  const key = await crypto.subtle.importKey("raw", raw as BufferSource, { name: "AES-GCM", length: 256 }, false, [
+    "encrypt",
+  ]);
+  return {
+    meta: { id: "protection", salt: b64e(salt), iterations: ITERATIONS, wrapped_iv: w.iv, wrapped_key: w.key },
+    sealBlob: (blob) => encryptBlob(blob, key),
+    sealText: (text) => (text === "" ? Promise.resolve(text) : encryptText(text, key)),
+  };
+}
+
 // Cambiar la contrasena NO recifra datos: solo desenvuelve la clave de datos
 // con la contrasena actual y la envuelve con la nueva (una escritura).
 export async function changePassword(current: string, next: string): Promise<void> {

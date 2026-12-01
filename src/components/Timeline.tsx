@@ -4,16 +4,15 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CheckIn, Photo, Settings, ViewProfile } from "@/lib/db";
 import { photosOf } from "@/lib/db";
 import { objectUrl } from "@/lib/storage";
-import { bmi, fmtDate, kgToLb } from "@/lib/utils";
+import { bmi, fmtDate, kgToLb, spansMultipleYears , MEASUREMENT_FIELDS} from "@/lib/utils";
 import AlignedPhoto from "./AlignedPhoto";
 import {
   IconCamera,
   IconChevronL,
   IconChevronR,
-  IconGear,
   IconGuides,
   IconPencil,
-  IconPlus,
+  IconTrash,
 } from "./icons";
 
 function parseGuides(json: string) {
@@ -25,9 +24,13 @@ function parseGuides(json: string) {
   }
 }
 
-// Timeline: navega por fechas con flechas, teclado y swipe; muestra 1 o 2
-// vistas con la misma matematica 3:4 del editor; precarga fechas adyacentes
-// para que el timelapse no parpadee.
+// Timeline: navega por fechas con flechas, teclado y swipe; muestra de 1 a 4
+// vistas a la vez (se elige aqui o en Ajustes > "¿Como quieres ver tus
+// fotos?") con la misma matematica 3:4 del editor; precarga fechas adyacentes
+// para que el timelapse no parpadee. El numero solo fija cuantas vistas se
+// ven a la vez: con 1 la lista de vistas se desplaza en horizontal y con 2 o
+// mas las flechas deslizan una ventana vista a vista (1-2, 2-3, 3-4...), asi
+// ninguna vista queda fuera de alcance.
 export default function Timeline({
   settings,
   views,
@@ -39,6 +42,7 @@ export default function Timeline({
   onEditPhoto,
   onNewCheckIn,
   onEditCheckIn,
+  onMoveToTrash,
   onOpenSettings,
   refreshKey,
 }: {
@@ -52,11 +56,24 @@ export default function Timeline({
   onEditPhoto: (photo: Photo) => void;
   onNewCheckIn: () => void;
   onEditCheckIn: () => void;
+  onMoveToTrash: (id: string) => void;
   onOpenSettings: () => void;
   refreshKey: number;
 }) {
-  const [layout, setLayout] = useState(settings.default_layout);
+  const clampCount = (n: number, total: number) =>
+    Math.max(1, Math.min(4, Math.min(total, Math.round(n) || 1)));
+  const [count, setCount] = useState(() =>
+    clampCount(settings.photos_per_view, Math.max(1, views.length)),
+  );
   const [singleViewId, setSingleViewId] = useState<string | null>(null);
+  const [showMeasures, setShowMeasures] = useState(false);
+  const [winStart, setWinStart] = useState(0);
+
+  // Si el ajuste cambia en Ajustes, el timeline lo refleja al instante.
+  useEffect(() => {
+    setCount(clampCount(settings.photos_per_view, Math.max(1, views.length)));
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [settings.photos_per_view]);
   const [photos, setPhotos] = useState<Map<string, Photo>>(new Map());
   const [urls, setUrls] = useState<Map<string, string>>(new Map());
   const [showGuides, setShowGuides] = useState(true);
@@ -64,11 +81,21 @@ export default function Timeline({
 
   const current: CheckIn | null = checkIns[index] ?? null;
 
+  // Ventana deslizante: nunca deja fuera vistas del final; se clampa si se
+  // borran vistas o cambia el numero de fotos para no quedar fuera de rango.
+  const maxWinStart = Math.max(0, views.length - count);
+  const curWinStart = Math.min(winStart, maxWinStart);
+
   const shownViews = useMemo(() => {
-    if (layout === "dual" && views.length >= 2) return views.slice(0, 2);
+    if (count >= 2 && views.length >= 2) {
+      return views.slice(curWinStart, curWinStart + count);
+    }
     const chosen = views.find((v) => v.id === singleViewId) ?? views[0];
     return chosen ? [chosen] : [];
-  }, [layout, views, singleViewId]);
+  }, [count, views, singleViewId, curWinStart]);
+
+  // Botones 1..4 del selector rapido, limitados a las vistas disponibles.
+  const countOptions = [1, 2, 3, 4].filter((n) => n <= Math.max(1, views.length));
 
   useEffect(() => {
     let cancelled = false;
@@ -122,6 +149,9 @@ export default function Timeline({
     return () => window.removeEventListener("keydown", onKey);
   });
 
+  const filledMeasures =
+    settings.show_weight && current ? MEASUREMENT_FIELDS.filter((f) => current[f.key] != null) : [];
+
   function weightLabel(): string | null {
     if (!current?.weight_kg) return null;
     if (settings.weight_unit === "lb") return `${kgToLb(current.weight_kg)} lb`;
@@ -135,9 +165,9 @@ export default function Timeline({
 
   if (checkIns.length === 0) {
     return (
-      <div className="relative z-10 flex min-h-dvh flex-col items-center justify-center gap-5 p-8 text-center">
+      <div className="relative z-10 flex min-h-full flex-col items-center justify-center gap-5 p-8 text-center">
         <div className="flex h-20 w-20 items-center justify-center rounded-full bg-zinc-900 ring-1 ring-white/10">
-          <IconCamera className="h-9 w-9 text-lime-400" />
+          <IconCamera className="h-9 w-9 text-accent" />
         </div>
         <div>
           <h1 className="text-xl font-bold tracking-tight">Empieza tu seguimiento</h1>
@@ -147,14 +177,14 @@ export default function Timeline({
         </div>
         <button
           onClick={onNewCheckIn}
-          className="rounded-full bg-lime-400 px-8 py-3.5 font-semibold text-black shadow-lg shadow-lime-400/20 transition active:scale-95"
+          className="rounded-full bg-accent px-8 py-3.5 font-semibold text-on-accent shadow-lg shadow-black/20 transition active:scale-95"
         >
           Crear el primer registro
         </button>
         <button
           onClick={onOpenSettings}
           aria-label="Ajustes"
-          className="text-sm text-zinc-400 underline underline-offset-4"
+          className="min-h-11 px-3 text-sm text-zinc-400 underline underline-offset-4"
         >
           Ajustes
         </button>
@@ -164,9 +194,14 @@ export default function Timeline({
 
   return (
     <div
-      className="relative z-10 flex min-h-dvh flex-col"
+      className="relative z-10 flex min-h-full flex-col"
       onPointerDown={(e) => {
         swipe.current = { x: e.clientX, y: e.clientY };
+      }}
+      onPointerCancel={() => {
+        // Si el gesto acaba siendo scroll vertical, el navegador cancela el
+        // puntero: hay que olvidar el swipe para no navegar fechas despues.
+        swipe.current = null;
       }}
       onPointerUp={(e) => {
         if (!swipe.current) return;
@@ -180,86 +215,174 @@ export default function Timeline({
       }}
     >
       <header className="sticky top-0 z-20 border-b border-white/5 bg-zinc-950/70 backdrop-blur-md">
-        <div className="flex items-center justify-between px-4 py-3">
+        <div className="flex flex-wrap items-center justify-between gap-y-2 px-4 py-3">
           <span className="text-base font-bold tracking-tight">
-            Body<span className="text-lime-400">TRAQ</span>
+            Body<span className="text-accent">TRAQ</span>
           </span>
-          <div className="flex items-center gap-2">
+          <div className="flex flex-wrap items-center justify-end gap-1.5">
             <button
               onClick={onEditCheckIn}
-              className="flex items-center gap-1.5 rounded-full bg-zinc-900 px-3.5 py-2 text-xs font-medium text-zinc-300 ring-1 ring-white/10 transition active:scale-95"
+              className="flex items-center gap-1.5 rounded-full bg-zinc-900 min-h-11 px-3.5 py-2 text-xs font-medium text-zinc-300 ring-1 ring-white/10 transition active:scale-95"
             >
               <IconPencil className="h-3.5 w-3.5" />
               Editar
             </button>
             <button
-              onClick={onOpenSettings}
-              aria-label="Ajustes"
-              className="flex h-9 w-9 items-center justify-center rounded-full bg-zinc-900 text-zinc-300 ring-1 ring-white/10 transition active:scale-95"
+              onClick={() => {
+                if (current && window.confirm("¿Mover este registro a la papelera?")) {
+                  onMoveToTrash(current.id);
+                }
+              }}
+              aria-label="Mover este registro a la papelera"
+              title="Mover a la papelera"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-400 ring-1 ring-white/10 transition hover:text-red-300 active:scale-95"
             >
-              <IconGear className="h-4.5 w-4.5" />
+              <IconTrash className="h-4 w-4" />
             </button>
           </div>
         </div>
         <div className="pb-3 text-center">
           {settings.show_date && current && (
-            <div className="text-sm font-semibold">{fmtDate(current.date)}</div>
+            <div className="text-sm font-semibold">{fmtDate(current.date, spansMultipleYears(checkIns.map((c) => c.date)))}</div>
           )}
           <div className="text-xs text-zinc-400 tabular-nums">
-            {settings.show_weight && weightLabel()}
-            {settings.show_weight && settings.show_bmi && weightLabel() && bmiLabel() ? " · " : ""}
-            {settings.show_bmi && bmiLabel()}
+            {[settings.show_weight ? weightLabel() : null, settings.show_bmi ? bmiLabel() : null]
+              .filter(Boolean)
+              .join(" · ")}
           </div>
+          {filledMeasures.length > 0 && (
+            // Medidas plegadas: solo las rellenadas de ESTE registro. El estado
+            // abierto/cerrado vive aqui (no en el registro), asi que se mantiene
+            // al cambiar de fecha y se pueden comparar. Sin medidas no hay boton.
+            <div className="mt-1.5 px-4">
+              <button
+                onClick={() => setShowMeasures((v) => !v)}
+                aria-expanded={showMeasures}
+                aria-controls="measures-panel"
+                className="mx-auto flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-accent transition active:scale-95"
+              >
+                {showMeasures ? "Ver menos" : `Ver más · ${filledMeasures.length} medida${filledMeasures.length > 1 ? "s" : ""}`}
+                <IconChevronR className={`h-3.5 w-3.5 transition-transform ${showMeasures ? "-rotate-90" : "rotate-90"}`} />
+              </button>
+              {showMeasures && (
+                <dl
+                  id="measures-panel"
+                  className="mx-auto mb-1 grid max-w-sm grid-cols-2 gap-x-6 gap-y-1.5 rounded-2xl bg-zinc-900 px-4 py-3 text-left ring-1 ring-white/10"
+                >
+                  {filledMeasures.map((f) => (
+                    <div key={f.key} className="flex items-baseline justify-between gap-2">
+                      <dt className="text-xs text-zinc-400">{f.label}</dt>
+                      <dd className="text-sm font-semibold text-zinc-100 tabular-nums">{current![f.key]} cm</dd>
+                    </div>
+                  ))}
+                </dl>
+              )}
+            </div>
+          )}
         </div>
       </header>
 
-      <div className="flex items-center justify-center gap-2 px-3 pt-3 pb-1">
-        {views.length > 1 && (
-          <div className="flex rounded-full bg-zinc-900 p-1 ring-1 ring-white/10">
-            {(["single", "dual"] as const).map((l, i) => (
+      <div className="flex flex-wrap items-center justify-center gap-2 px-3 pt-3 pb-1">
+        {views.length > 1 && countOptions.length > 1 && (
+          <div className="flex shrink-0 rounded-full bg-zinc-900 p-1 ring-1 ring-white/10">
+            {countOptions.map((n) => (
               <button
-                key={l}
-                onClick={() => setLayout(l)}
-                className={`h-7 w-7 rounded-full text-xs font-semibold transition ${
-                  layout === l ? "bg-lime-400 text-black" : "text-zinc-400"
+                key={n}
+                onClick={() => setCount(n)}
+                aria-label={`Ver ${n} foto${n > 1 ? "s" : ""} a la vez`}
+                className={`h-11 w-11 rounded-full text-xs font-semibold transition ${
+                  count === n ? "bg-accent text-on-accent" : "text-zinc-400"
                 }`}
               >
-                {i + 1}
+                {n}
               </button>
             ))}
           </div>
         )}
-        {layout === "single" && views.length > 1 && (
-          <div className="flex rounded-full bg-zinc-900 p-1 ring-1 ring-white/10">
-            {views.map((v) => (
-              <button
-                key={v.id}
-                onClick={() => setSingleViewId(v.id)}
-                className={`rounded-full px-3 py-1.5 text-xs font-medium transition ${
-                  (singleViewId ?? views[0]?.id) === v.id
-                    ? "bg-lime-400 text-black"
-                    : "text-zinc-400"
-                }`}
-              >
-                {v.name}
-              </button>
-            ))}
+        {count === 1 && views.length > 1 && (
+          // La fila de vistas se desplaza en horizontal: con muchas vistas
+          // ninguna queda cortada fuera de la pantalla.
+          <div className="flex min-w-0 flex-1 overflow-x-auto rounded-full bg-zinc-900 p-1 ring-1 ring-white/10 [scrollbar-width:none] [&::-webkit-scrollbar]:hidden">
+            <div className="m-auto flex">
+              {views.map((v) => (
+                <button
+                  key={v.id}
+                  onClick={() => setSingleViewId(v.id)}
+                  className={`min-h-11 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
+                    (singleViewId ?? views[0]?.id) === v.id
+                      ? "bg-accent text-on-accent"
+                      : "text-zinc-400"
+                  }`}
+                >
+                  {v.name}
+                </button>
+              ))}
+            </div>
+          </div>
+        )}
+        {count >= 2 && views.length > count && (
+          // Con mas vistas que huecos, las flechas deslizan la ventana vista
+          // a vista (1-2, 2-3, 3-4...): el numero limita cuantas se ven a la
+          // vez, no cuales se pueden alcanzar.
+          <div className="flex shrink-0 items-center rounded-full bg-zinc-900 p-1 ring-1 ring-white/10">
+            <button
+              onClick={() => setWinStart((s) => Math.max(0, s - 1))}
+              disabled={curWinStart <= 0}
+              aria-label="Vistas anteriores"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-zinc-400 transition active:scale-95 disabled:opacity-30"
+            >
+              <IconChevronL />
+            </button>
+            <span className="px-1 text-xs font-medium text-zinc-400 tabular-nums">
+              {curWinStart + 1}-{Math.min(curWinStart + count, views.length)}/{views.length}
+            </span>
+            <button
+              onClick={() => setWinStart((s) => Math.min(maxWinStart, s + 1))}
+              disabled={curWinStart >= maxWinStart}
+              aria-label="Vistas siguientes"
+              className="flex h-11 w-11 items-center justify-center rounded-full text-zinc-400 transition active:scale-95 disabled:opacity-30"
+            >
+              <IconChevronR />
+            </button>
           </div>
         )}
         <button
           onClick={() => setShowGuides((v) => !v)}
           aria-label="Guías"
-          className={`flex h-9 w-9 items-center justify-center rounded-full ring-1 ring-white/10 transition active:scale-95 ${
-            showGuides ? "bg-zinc-800 text-lime-400" : "bg-zinc-900 text-zinc-500"
+          className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ring-1 ring-white/10 transition active:scale-95 ${
+            showGuides ? "bg-zinc-800 text-accent" : "bg-zinc-900 text-zinc-500"
           }`}
         >
           <IconGuides className="h-4.5 w-4.5" />
         </button>
       </div>
 
+      {current?.notes.trim() && (
+        <section className="mx-3 mt-3 min-w-0 rounded-2xl bg-zinc-900/70 p-3 ring-1 ring-white/10">
+          <h2 id="timeline-notes-heading" className="mb-1 text-xs font-medium text-zinc-400">
+            Notas del registro
+          </h2>
+          <div
+            key={current.id}
+            role="region"
+            aria-labelledby="timeline-notes-heading"
+            tabIndex={0}
+            className="max-h-32 overflow-y-auto overscroll-contain rounded-sm text-sm leading-relaxed whitespace-pre-wrap text-zinc-300 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
+          >
+            {current.notes}
+          </div>
+        </section>
+      )}
+
       <main
         className={`grid flex-1 content-center gap-3 px-3 pt-2 pb-4 ${
-          shownViews.length === 2 ? "grid-cols-2" : "mx-auto w-full max-w-md grid-cols-1"
+          shownViews.length === 4
+            ? "mx-auto w-full max-w-md grid-cols-2 grid-rows-2"
+            : shownViews.length === 3
+              ? "grid-cols-3"
+              : shownViews.length === 2
+                ? "grid-cols-2"
+                : "mx-auto w-full max-w-md grid-cols-1"
         }`}
       >
         {shownViews.map((v) => {
@@ -292,8 +415,8 @@ export default function Timeline({
                     }`}
                   >
                     <IconCamera className={`h-8 w-8 ${storageOk ? "text-zinc-500" : "text-zinc-700"}`} />
-                    <span className={`text-sm font-medium ${storageOk ? "text-lime-400" : "text-zinc-600"}`}>
-                      {storageOk ? "Añadir foto" : "Sin OPFS: fotos no disponibles"}
+                    <span className={`text-sm font-medium ${storageOk ? "text-accent" : "text-zinc-600"}`}>
+                      {storageOk ? "Añadir foto" : "Fotos no disponibles (ver Ajustes)"}
                     </span>
                   </button>
                 }
@@ -306,33 +429,6 @@ export default function Timeline({
         })}
       </main>
 
-      <nav className="sticky bottom-0 z-20 border-t border-white/5 bg-zinc-950/80 backdrop-blur-md">
-        <div className="flex items-center justify-between px-6 py-3">
-          <button
-            onClick={() => go(-1)}
-            disabled={index <= 0}
-            aria-label="Fecha anterior"
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-zinc-900 ring-1 ring-white/10 transition active:scale-95 disabled:opacity-30"
-          >
-            <IconChevronL />
-          </button>
-          <button
-            onClick={onNewCheckIn}
-            className="flex items-center gap-2 rounded-full bg-lime-400 px-6 py-3.5 text-sm font-bold text-black shadow-lg shadow-lime-400/25 transition active:scale-95"
-          >
-            <IconPlus className="h-4 w-4" />
-            Nuevo registro
-          </button>
-          <button
-            onClick={() => go(1)}
-            disabled={index >= checkIns.length - 1}
-            aria-label="Fecha siguiente"
-            className="flex h-12 w-12 items-center justify-center rounded-full bg-zinc-900 ring-1 ring-white/10 transition active:scale-95 disabled:opacity-30"
-          >
-            <IconChevronR />
-          </button>
-        </div>
-      </nav>
     </div>
   );
 }

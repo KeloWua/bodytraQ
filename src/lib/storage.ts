@@ -6,20 +6,39 @@
 // dice claramente en lugar de aparentar persistencia.
 
 let cachedSupport: boolean | null = null;
+let cachedReason = "";
 
+// Motivo del ultimo chequeo (vacio si OPFS funciona). Solo informativo.
+export function opfsReason(): string {
+  return cachedReason;
+}
+
+// Chequeo NO mutante: no crea ni escribe ni borra archivos. Comprueba que
+// existe la API, que el directorio raiz se abre y que el navegador sabe
+// escribir (createWritable). Guarda el motivo para mostrarlo al usuario.
 export async function opfsSupported(): Promise<boolean> {
   if (cachedSupport !== null) return cachedSupport;
-  try {
-    if (typeof navigator === "undefined" || !navigator.storage?.getDirectory) {
-      cachedSupport = false;
-      return false;
-    }
-    await navigator.storage.getDirectory();
-    cachedSupport = true;
-  } catch {
-    cachedSupport = false;
+  cachedSupport = false;
+  if (typeof navigator === "undefined" || !navigator.storage?.getDirectory) {
+    cachedReason = "sin-api";
+    return false;
   }
-  return cachedSupport;
+  try {
+    await navigator.storage.getDirectory();
+  } catch (e) {
+    cachedReason = "error-directorio:" + ((e as Error)?.name ?? "desconocido");
+    return false;
+  }
+  if (
+    typeof FileSystemFileHandle === "undefined" ||
+    typeof FileSystemFileHandle.prototype.createWritable !== "function"
+  ) {
+    cachedReason = "sin-escritura";
+    return false;
+  }
+  cachedReason = "";
+  cachedSupport = true;
+  return true;
 }
 
 async function rootDir(): Promise<FileSystemDirectoryHandle> {
@@ -73,6 +92,27 @@ export async function storageEstimate(): Promise<Quota | null> {
     const e = await navigator.storage.estimate();
     if (e.usage === undefined || e.quota === undefined) return null;
     return { usage: e.usage, quota: e.quota };
+  } catch {
+    return null;
+  }
+}
+
+// Pide al navegador que NO borre los datos de la app cuando falte espacio.
+// Chrome lo concede a PWAs instaladas o muy usadas; Safari protege mejor las
+// apps anadidas a la pantalla de inicio. Devuelve si quedo persistente.
+export async function requestPersistence(): Promise<boolean> {
+  try {
+    if (!navigator.storage?.persist) return false;
+    if (await navigator.storage.persisted()) return true;
+    return await navigator.storage.persist();
+  } catch {
+    return false;
+  }
+}
+
+export async function isPersisted(): Promise<boolean | null> {
+  try {
+    return navigator.storage?.persisted ? await navigator.storage.persisted() : null;
   } catch {
     return null;
   }

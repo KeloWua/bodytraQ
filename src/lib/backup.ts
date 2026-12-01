@@ -30,16 +30,47 @@ function photoPaths(p: Photo): string[] {
   return out;
 }
 
-export async function exportBackup(): Promise<Blob> {
+export interface ExportStats {
+  trashedCheckInsExcluded: number;
+  trashedPhotosExcluded: number;
+}
+
+// Las copias van SIEMPRE cifradas desde la interfaz: si el perfil ya esta
+// protegido, los datos ya estan cifrados con su clave; si no, se pasa una
+// contrasena solo para la copia (opts.password). Sin ninguna de las dos se
+// exporta en claro (solo para compatibilidad y tests).
+export async function exportBackup(opts?: { password?: string }): Promise<{ blob: Blob; stats: ExportStats }> {
+  const { protectionEnabled, createBackupSealer } = await import("./crypto");
+  const sealer = !(await protectionEnabled()) && opts?.password ? await createBackupSealer(opts.password) : null;
+  const allCheckIns = await db.check_ins.toArray();
+  const allPhotos = await db.photos.toArray();
+
+  // Excluir filas con deleted_at (papelera).
+  let activeCheckIns = allCheckIns.filter((c) => !c.deleted_at);
+  if (sealer) {
+    activeCheckIns = await Promise.all(
+      activeCheckIns.map(async (c) => ({ ...c, notes: await sealer.sealText(c.notes) })),
+    );
+  }
+  const activePhotos = allPhotos.filter((p) => !p.deleted_at);
+
   const data: BackupData = {
     schema_version: SCHEMA_VERSION,
     exported_at: new Date().toISOString(),
     settings: await db.settings.toArray(),
     view_profiles: await db.view_profiles.toArray(),
-    check_ins: await db.check_ins.toArray(),
-    photos: await db.photos.toArray(),
-    meta: await db.meta.toArray(),
+    check_ins: activeCheckIns,
+    photos: activePhotos,
+    meta: sealer
+      ? [...(await db.meta.toArray()).filter((r) => r.id !== "protection"), sealer.meta as unknown as MetaRow]
+      : await db.meta.toArray(),
   };
+
+  const stats: ExportStats = {
+    trashedCheckInsExcluded: allCheckIns.length - activeCheckIns.length,
+    trashedPhotosExcluded: allPhotos.length - activePhotos.length,
+  };
+
   const zip = new JSZip();
   zip.file(JSON_NAME, JSON.stringify(data, null, 2));
   const seen = new Set<string>();
@@ -48,10 +79,10 @@ export async function exportBackup(): Promise<Blob> {
       if (seen.has(path)) continue;
       seen.add(path);
       const blob = await readBlob(path);
-      if (blob) zip.file(FILES_DIR + path, blob);
+      if (blob) zip.file(FILES_DIR + path, sealer ? await sealer.sealBlob(blob) : blob);
     }
   }
-  return zip.generateAsync({ type: "blob" });
+  return { blob: await zip.generateAsync({ type: "blob" }), stats };
 }
 
 export interface ImportResult {
@@ -88,13 +119,37 @@ export async function importBackup(
     return { ok: false, error: "El JSON de la copia no se puede leer." };
   }
 
-  if (data.schema_version !== SCHEMA_VERSION) {
+  // Se aceptan las copias de la app actual (SCHEMA_VERSION) y las del
+  // formato anterior (1, sin papelera ni active_key). Otras se rechazan.
+  if (data.schema_version !== SCHEMA_VERSION && data.schema_version !== 1) {
     return { ok: false, error: `Version de copia no soportada (${data.schema_version}).` };
   }
   for (const key of ["settings", "view_profiles", "check_ins", "photos"] as const) {
     if (!Array.isArray(data[key])) {
       return { ok: false, error: `La copia no tiene la seccion ${key}.` };
     }
+  }
+
+  // Normaliza y valida los registros ANTES de tocar nada: las copias del
+  // formato 1 no llevan active_key, y la unicidad por fecha depende de el.
+  const seenKeys = new Set<string>();
+  const normCheckIns: CheckIn[] = [];
+  for (const raw of data.check_ins as Partial<CheckIn>[]) {
+    if (!raw || typeof raw.id !== "string" || !raw.id || typeof raw.date !== "string" || !raw.date) {
+      return { ok: false, error: "La copia tiene registros sin id o sin fecha." };
+    }
+    const deleted = raw.deleted_at ?? null;
+    const active_key =
+      typeof raw.active_key === "string" && raw.active_key
+        ? raw.active_key
+        : deleted
+          ? `${raw.date}#deleted#${raw.id}`
+          : raw.date;
+    if (seenKeys.has(active_key)) {
+      return { ok: false, error: "La copia tiene dos registros activos para la misma fecha." };
+    }
+    seenKeys.add(active_key);
+    normCheckIns.push({ ...(raw as CheckIn), deleted_at: deleted, active_key });
   }
 
   // Aviso ANTES de tocar nada: si este perfil tiene proteccion activa y la
@@ -140,7 +195,7 @@ export async function importBackup(
       await db.meta.clear();
       await db.settings.bulkAdd(data.settings);
       await db.view_profiles.bulkAdd(data.view_profiles);
-      await db.check_ins.bulkAdd(data.check_ins);
+      await db.check_ins.bulkAdd(normCheckIns);
       await db.photos.bulkAdd(data.photos);
       if (Array.isArray(data.meta)) await db.meta.bulkAdd(data.meta);
     });
