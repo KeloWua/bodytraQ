@@ -214,3 +214,14 @@ export async function importBackup(
 
   return { ok: true, photos: data.photos.filter((p) => !p.deleted_at).length, checkIns: data.check_ins.filter((c) => !c.deleted_at).length };
 }
+
+// Fecha de la ultima copia exportada (tabla meta, no es dato de usuario).
+// Alimenta el recordatorio de copias y "Tus datos a salvo".
+export async function markBackupDone(at = new Date().toISOString()): Promise<void> {
+  await db.meta.put({ id: "backup", last_at: at });
+}
+
+export async function lastBackupAt(): Promise<string | null> {
+  const row = await db.meta.get("backup");
+  return typeof row?.last_at === "string" ? row.last_at : null;
+}

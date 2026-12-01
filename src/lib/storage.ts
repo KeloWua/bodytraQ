@@ -155,19 +155,25 @@ export function revokeUrl(path: string): void {
 // primero los archivos y despues la fila en Dexie; si algo falla entre medias,
 // el archivo quedaria huerfano y esta pasada lo limpia. No es una transaccion
 // atomica: es escritura ordenada + limpieza de huerfanos.
+// Que archivos son huerfanos (sin fila en la base de datos) y se pueden borrar.
+// Salvaguarda: si la base de datos no referencia NINGUN archivo pero hay
+// fotos en disco, lo mas probable es que se haya perdido la base de datos, no
+// que todo sean huerfanos: no se borra nada, los archivos son lo unico que queda.
+export function orphansToDelete(paths: string[], referencedPaths: Set<string>): string[] {
+  if (referencedPaths.size === 0 && paths.length > 0) return [];
+  return paths.filter((p) => !referencedPaths.has(p));
+}
+
 export async function sweepOrphans(referencedPaths: Set<string>): Promise<number> {
   let removed = 0;
   try {
-    const paths = await listPaths();
-    for (const p of paths) {
-      if (!referencedPaths.has(p)) {
-        await deleteBlob(p);
-        removed += 1;
-      }
+    for (const p of orphansToDelete(await listPaths(), referencedPaths)) {
+      await deleteBlob(p);
+      removed += 1;
     }
   } catch {
     // Si el listado falla, no borramos nada por precaucion.
-    return 0;
+    return removed;
   }
   return removed;
 }

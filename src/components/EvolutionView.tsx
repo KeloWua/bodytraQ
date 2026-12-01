@@ -2,8 +2,9 @@
 
 import { useMemo, useState } from "react";
 import type { CheckIn, Settings } from "@/lib/db";
-import { IconChart } from "./icons";
-import { MEASUREMENT_FIELDS, bmi, fmtDate, spansMultipleYears, type MeasurementKey } from "@/lib/utils";
+import { IconBulb, IconChart } from "./icons";
+import { MEASUREMENT_FIELDS, bmi, fmtDate, spansMultipleYears, todayISO, type MeasurementKey } from "@/lib/utils";
+import { buildTips, consistency, measureChanges, trendLine, weeklyRate } from "@/lib/insights";
 
 type RangeKey = "1M" | "3M" | "6M" | "1A" | "Todo";
 type MetricKey = "weight" | MeasurementKey;
@@ -93,6 +94,19 @@ export default function EvolutionView({
       )
       .sort((a, b) => a.ts - b.ts);
   }, [checkIns, range, metric, settings.weight_unit]);
+
+  // Tendencia (media 7 dias) solo para el peso y con datos suficientes: el
+  // peso diario tiene mucho ruido de agua; las medidas cambian despacio.
+  const trend = useMemo(() => {
+    if (metric !== "weight" || points.length < 4) return undefined;
+    const t = trendLine(points.map((p) => ({ date: p.date, value: p.value })));
+    return t.map((p, i) => ({ ...p, ts: points[i].ts }));
+  }, [points, metric]);
+  const rate = useMemo(() => weeklyRate(points.map((p) => ({ date: p.date, value: p.value }))), [points]);
+  const today = todayISO();
+  const cons = useMemo(() => consistency(checkIns.map((c) => c.date), today), [checkIns, today]);
+  const changes = useMemo(() => measureChanges(checkIns), [checkIns]);
+  const tips = useMemo(() => buildTips(checkIns, today, 3), [checkIns, today]);
 
   const currentValue = points.length > 0 ? points[points.length - 1].value : null;
   const delta = points.length >= 2 ? points[points.length - 1].value - points[0].value : null;
@@ -188,7 +202,13 @@ export default function EvolutionView({
         </div>
       ) : (
         <>
-          <MetricChart points={points} refs={refs} />
+          <MetricChart points={points} refs={refs} trend={trend} />
+          {trend && (
+            <p className="mt-1 flex items-center gap-3 text-[11px] text-zinc-500">
+              <span className="flex items-center gap-1.5"><span className="inline-block h-0.5 w-4 rounded bg-accent" />Tendencia (media 7 días)</span>
+              <span className="flex items-center gap-1.5"><span className="inline-block h-2 w-2 rounded-full bg-zinc-500" />Cada registro</span>
+            </p>
+          )}
           {refs.length > 0 ? (
             <p className="mt-2 text-xs text-zinc-500">
               Línea punteada: referencia orientativa (NICE 2022, adultos con IMC &lt; 35) de
@@ -210,6 +230,56 @@ export default function EvolutionView({
           ) : null}
         </>
       )}
+
+      {checkIns.length > 0 && (
+        <section className="mt-6 rounded-2xl bg-zinc-900 p-4 ring-1 ring-white/10" aria-labelledby="resumen-h">
+          <h3 id="resumen-h" className="mb-3 text-sm font-semibold text-zinc-200">Tu resumen</h3>
+          <dl className="grid grid-cols-2 gap-3">
+            <div>
+              <dt className="text-[11px] text-zinc-500">Ritmo de {metricLabel.toLowerCase()}</dt>
+              <dd className="text-base font-semibold tabular-nums">
+                {rate == null ? "—" : `${rate > 0 ? "+" : ""}${rate.toFixed(1)} ${unitLabel}/sem`}
+              </dd>
+              <dd className="text-[11px] text-zinc-500">{rate == null ? "Necesita 3 registros en 10+ días" : "Últimas 4 semanas"}</dd>
+            </div>
+            <div>
+              <dt className="text-[11px] text-zinc-500">Registros</dt>
+              <dd className="text-base font-semibold tabular-nums">{cons.total}</dd>
+              <dd className="text-[11px] text-zinc-500">
+                {cons.medianGap != null ? `Sueles registrar cada ${Math.round(cons.medianGap)} días` : `${cons.last30} en los últimos 30 días`}
+              </dd>
+            </div>
+          </dl>
+          {changes.length > 0 && (
+            <div className="mt-3 border-t border-white/5 pt-3">
+              <p className="mb-2 text-[11px] text-zinc-500">Medidas desde tu primer registro</p>
+              <ul className="flex flex-wrap gap-2">
+                {changes.map((c) => (
+                  <li key={c.key} className="rounded-full bg-zinc-800 px-3 py-1 text-xs tabular-nums text-zinc-200 ring-1 ring-white/10">
+                    {c.label} {c.delta > 0 ? "+" : ""}{c.delta} cm
+                  </li>
+                ))}
+              </ul>
+            </div>
+          )}
+        </section>
+      )}
+
+      {tips.length > 0 && (
+        <section className="mt-4 space-y-2" aria-labelledby="consejos-h">
+          <h3 id="consejos-h" className="text-sm font-semibold text-zinc-200">Consejos para ti</h3>
+          {tips.map((t) => (
+            <div key={t.id} className="flex gap-3 rounded-2xl bg-zinc-900 p-3 ring-1 ring-white/10">
+              <IconBulb className="mt-0.5 h-5 w-5 shrink-0 text-accent" />
+              <div>
+                <p className="text-sm font-semibold text-zinc-100">{t.title}</p>
+                <p className="mt-0.5 text-xs leading-relaxed text-zinc-400">{t.text}</p>
+              </div>
+            </div>
+          ))}
+          <p className="text-[11px] text-zinc-600">Orientativo, basado en tus propios datos. No sustituye el consejo de un profesional de la salud.</p>
+        </section>
+      )}
     </div>
   );
 }
@@ -221,9 +291,11 @@ export default function EvolutionView({
 function MetricChart({
   points,
   refs,
+  trend,
 }: {
   points: { date: string; value: number; ts: number }[];
   refs: { value: number; label: string }[];
+  trend?: { date: string; value: number; ts: number }[];
 }) {
   const pad = { top: 16, right: 12, bottom: 36, left: 36 };
   const w = 340;
@@ -314,20 +386,30 @@ function MetricChart({
           {fmtDate(maxTs)}
         </text>
 
-        {/* Polyline */}
+        {/* Registros: si hay tendencia pasan a segundo plano */}
         <polyline
           points={polylinePoints}
           fill="none"
-          className="stroke-accent"
-          strokeWidth={2}
+          className={trend ? "stroke-zinc-600" : "stroke-accent"}
+          strokeWidth={trend ? 1 : 2}
           strokeLinejoin="round"
           strokeLinecap="round"
         />
-
-        {/* Dots */}
         {points.map((p, i) => (
-          <circle key={i} cx={x(p.ts)} cy={y(p.value)} r={3} className="fill-accent" />
+          <circle key={i} cx={x(p.ts)} cy={y(p.value)} r={trend ? 2.5 : 3} className={trend ? "fill-zinc-500" : "fill-accent"} />
         ))}
+
+        {/* Tendencia (media 7 dias) */}
+        {trend && (
+          <polyline
+            points={trend.map((p) => `${x(p.ts)},${y(p.value)}`).join(" ")}
+            fill="none"
+            className="stroke-accent"
+            strokeWidth={2.5}
+            strokeLinejoin="round"
+            strokeLinecap="round"
+          />
+        )}
       </svg>
     </div>
   );

@@ -4,7 +4,9 @@ import { opfsReason, isPersisted } from "@/lib/storage";
 import { useEffect, useRef, useState } from "react";
 import type { Settings, ViewProfile, CheckIn } from "@/lib/db";
 import type { Quota } from "@/lib/storage";
-import { importBackup, exportBackup } from "@/lib/backup";
+import { importBackup, exportBackup, markBackupDone } from "@/lib/backup";
+import { useDataHealth } from "@/lib/useDataHealth";
+import DataHealthCard from "./DataHealthCard";
 import SecuritySection from "./SecuritySection";
 import { IconDownload, IconGuides, IconPencil, IconTrash, IconUpload, IconX } from "./icons";
 
@@ -91,6 +93,7 @@ export default function SettingsSheet({
   const [message, setMessage] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
   const [backupPw, setBackupPw] = useState("");
+  const health = useDataHealth([protection]);
   const [persisted, setPersisted] = useState<boolean | null>(null);
   useEffect(() => {
     void isPersisted().then(setPersisted);
@@ -119,6 +122,8 @@ export default function SettingsSheet({
       a.download = `bodytraq-backup-${new Date().toISOString().slice(0, 10)}.zip`;
       a.click();
       setTimeout(() => URL.revokeObjectURL(url), 10_000);
+      await markBackupDone();
+      void health.refresh();
       if (stats.trashedCheckInsExcluded > 0) {
         setMessage(
           `Copia exportada. Los ${stats.trashedCheckInsExcluded} elemento(s) en papelera no se incluirán en la copia.`
@@ -152,6 +157,7 @@ export default function SettingsSheet({
     setBusy(false);
     if (res.ok) {
       setMessage(`Copia restaurada: ${res.checkIns} registros, ${res.photos} fotos.`);
+      void health.refresh();
       onImported();
     } else {
       setMessage(res.error ?? "No se pudo importar.");
@@ -193,6 +199,12 @@ export default function SettingsSheet({
               "El navegador ha rechazado abrir OPFS (posible modo privado u otra restriccion)."}
             {" "}Detalle tecnico: {opfsReason() || "desconocido"}.
           </div>
+        )}
+
+        {health.items && (
+          <Section title="Tus datos a salvo">
+            <DataHealthCard items={health.items} />
+          </Section>
         )}
 
         <Section title="Apariencia">
@@ -492,6 +504,12 @@ export default function SettingsSheet({
             />
           </div>
           {message && <p className="mt-3 text-xs text-zinc-300">{message}</p>}
+          <p className="mt-3 text-xs text-zinc-500">
+            {health.lastBackup
+              ? `Última copia: ${new Date(health.lastBackup).toLocaleDateString("es-ES", { day: "numeric", month: "long", year: "numeric" })}. `
+              : "Aún no has exportado ninguna copia. "}
+            Te avisaremos si pasan más de 14 días.
+          </p>
         </Section>
 
         <section className="px-1 text-xs text-zinc-500">
