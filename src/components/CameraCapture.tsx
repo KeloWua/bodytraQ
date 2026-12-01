@@ -26,20 +26,46 @@ export default function CameraCapture({
   onCapture,
   onCancel,
   onUseFile,
+  progress,
+  onSkip,
 }: {
   viewId: string;
   guides: Stroke[];
   onCapture: (file: File) => void;
   onCancel: () => void;
   onUseFile: () => void;
+  // Sesion de fotos guiada: "Vista 2 de 3 · Espalda" y boton para saltarla.
+  progress?: { step: number; total: number; name: string };
+  onSkip?: () => void;
 }) {
   const videoRef = useRef<HTMLVideoElement>(null);
   const streamRef = useRef<MediaStream | null>(null);
-  const [facing, setFacing] = useState<Facing>("environment");
+  // Se recuerdan entre vistas y entre sesiones: quien se hace las fotos
+  // lejos del movil no quiere volver a elegir camara y temporizador cada vez.
+  const [facing, setFacing] = useState<Facing>(() => {
+    try {
+      return localStorage.getItem("bt-cam-facing") === "user" ? "user" : "environment";
+    } catch {
+      return "environment";
+    }
+  });
   const [error, setError] = useState<CamError | null>(null);
   const [showGuides, setShowGuides] = useState(true);
   const [capturing, setCapturing] = useState(false);
-  const [timerSec, setTimerSec] = useState<TimerSec>(0);
+  const [timerSec, setTimerSec] = useState<TimerSec>(() => {
+    try {
+      const v = Number(localStorage.getItem("bt-cam-timer"));
+      return (v === 3 || v === 10 ? v : 0) as TimerSec;
+    } catch {
+      return 0 as TimerSec;
+    }
+  });
+  useEffect(() => {
+    try {
+      localStorage.setItem("bt-cam-timer", String(timerSec));
+      localStorage.setItem("bt-cam-facing", facing);
+    } catch {}
+  }, [timerSec, facing]);
   const [countdown, setCountdown] = useState<number | null>(null);
   const { boxRef, size } = useFrame34();
 
@@ -238,8 +264,27 @@ export default function CameraCapture({
           <IconX className="h-4.5 w-4.5" />
         </button>
         <div className="min-w-0 px-2 text-center">
-          <div className="truncate text-sm font-semibold">Cámara con guías</div>
-          <div className="truncate text-[11px] text-zinc-500">Encuadra dentro de las líneas</div>
+          {progress ? (
+            <>
+              <div className="truncate text-sm font-semibold">{progress.name}</div>
+              <div className="truncate text-[11px] text-zinc-500">
+                Vista {progress.step} de {progress.total}
+                {onSkip && (
+                  <>
+                    {" · "}
+                    <button onClick={onSkip} className="min-h-6 font-medium text-accent underline underline-offset-2">
+                      Saltar
+                    </button>
+                  </>
+                )}
+              </div>
+            </>
+          ) : (
+            <>
+              <div className="truncate text-sm font-semibold">Cámara con guías</div>
+              <div className="truncate text-[11px] text-zinc-500">Encuadra dentro de las líneas</div>
+            </>
+          )}
         </div>
         <button
           onClick={handleRotate}
