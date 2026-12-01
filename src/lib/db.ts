@@ -78,6 +78,8 @@ export interface PendingFileDeletion {
   enqueued_at: string;
 }
 
+// Version del FORMATO DE COPIA (backup.ts), no de la base de datos Dexie
+// (esa va en db.version(N)). Subirla solo si cambia la estructura del JSON.
 export const SCHEMA_VERSION = 2;
 
 // Tabla meta: pares clave/valor internos de la app (p. ej. la sal y el
