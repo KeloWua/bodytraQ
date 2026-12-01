@@ -26,7 +26,7 @@ import db, {
 import { opfsSupported, storageEstimate, sweepOrphans, objectUrl, requestPersistence, type Quota } from "@/lib/storage";
 import { processImageFile } from "@/lib/images";
 import { savePhoto, updatePhotoTransform } from "@/lib/photos";
-import { nowISO, uuid } from "@/lib/utils";
+import { nowISO, todayISO, uuid } from "@/lib/utils";
 import Timeline from "@/components/Timeline";
 import CheckInForm from "@/components/CheckInForm";
 import SettingsSheet from "@/components/SettingsSheet";
@@ -42,14 +42,17 @@ import DateSlider from "@/components/DateSlider";
 import EvolutionView from "@/components/EvolutionView";
 import { IconCamera, IconPhoto, IconPlus } from "@/components/icons";
 
+// Sesion de fotos guiada: vistas que quedan por hacer tras la actual.
+type Session = { queue: string[]; step: number; total: number };
+
 type Modal =
   | { kind: "none" }
   | { kind: "checkin"; editing?: CheckIn }
   | { kind: "settings" }
   | { kind: "trash" }
   | { kind: "addchoice"; viewId: string }
-  | { kind: "camera"; checkInId: string; viewId: string }
-  | { kind: "align"; checkInId: string; viewId: string; file: File; fromGallery?: boolean }
+  | { kind: "camera"; checkInId: string; viewId: string; session?: Session }
+  | { kind: "align"; checkInId: string; viewId: string; file: File; fromGallery?: boolean; session?: Session }
   | { kind: "realign"; photo: Photo }
   | { kind: "guides"; view: ViewProfile }
   | { kind: "compare" };
@@ -95,10 +98,14 @@ export default function Page() {
   // Aviso tras subir desde la galeria: la foto original sigue alli (y quiza
   // en iCloud/Google Fotos). Se puede silenciar para siempre.
   const [galleryNotice, setGalleryNotice] = useState(false);
+  const [flash, setFlash] = useState<string | null>(null);
+  // Vistas activas que aun no tienen foto hoy (null = hoy no hay registro).
+  const [todayMissing, setTodayMissing] = useState<string[] | null>(null);
   // "Tus datos a salvo": se recalcula al cerrar modales y al cambiar datos.
   const health = useDataHealth([modal.kind, checkIns.length, refreshKey, locked]);
   const fileRef = useRef<HTMLInputElement>(null);
   const pendingView = useRef<string | null>(null);
+  const pendingSession = useRef<Session | undefined>(undefined);
 
   // Hook de ocultación de barra inferior al hacer scroll hacia abajo.
   const [navHidden, setNavHidden] = useState(false);
@@ -336,6 +343,78 @@ export default function Page() {
     };
   }, [modal]);
 
+  // Recalcula que vistas faltan hoy (para el boton "Fotos de hoy").
+  useEffect(() => {
+    const today = checkIns.find((c) => c.date === todayISO());
+    if (!today) {
+      setTodayMissing(null);
+      return;
+    }
+    let cancelled = false;
+    void photosOf(today.id).then((ph) => {
+      if (cancelled) return;
+      const done = new Set(ph.map((p) => p.view_profile_id));
+      setTodayMissing(views.filter((v) => !done.has(v.id)).map((v) => v.id));
+    });
+    return () => {
+      cancelled = true;
+    };
+  }, [checkIns, views, refreshKey]);
+
+  function showFlash(msg: string) {
+    setFlash(msg);
+    setTimeout(() => setFlash((m) => (m === msg ? null : m)), 3500);
+  }
+
+  // "Fotos de hoy": crea el registro de hoy si falta y abre la camara en la
+  // primera vista sin foto; al guardar cada una pasa sola a la siguiente.
+  async function startSession() {
+    const date = todayISO();
+    let today = checkIns.find((c) => c.date === date);
+    if (!today) {
+      today = await upsertCheckIn(date, null, "");
+      const c = await listCheckIns();
+      setCheckIns(c);
+      setIndex(Math.max(0, c.findIndex((x) => x.date === date)));
+    } else {
+      setIndex(Math.max(0, checkIns.findIndex((x) => x.date === date)));
+    }
+    const done = new Set((await photosOf(today.id)).map((p) => p.view_profile_id));
+    const pending = views.filter((v) => !done.has(v.id)).map((v) => v.id);
+    if (pending.length === 0) {
+      showFlash("Ya tienes todas las fotos de hoy. Toca una para repetirla.");
+      return;
+    }
+    setModal({
+      kind: "camera",
+      checkInId: today.id,
+      viewId: pending[0],
+      session: { queue: pending.slice(1), step: 1, total: pending.length },
+    });
+  }
+
+  function nextInSession(checkInId: string, session: Session | undefined) {
+    if (session && session.queue.length > 0) {
+      setModal({
+        kind: "camera",
+        checkInId,
+        viewId: session.queue[0],
+        session: { queue: session.queue.slice(1), step: session.step + 1, total: session.total },
+      });
+      return true;
+    }
+    if (session) {
+      const ci = checkIns.find((c) => c.id === checkInId);
+      showFlash(
+        ci && ci.weight_kg == null
+          ? "Sesión completada. Añade tu peso con «Editar»."
+          : "Sesión completada. ¡Buen trabajo!",
+      );
+    }
+    setModal({ kind: "none" });
+    return false;
+  }
+
   async function handleSaveAlign(t: { scale: number; rotation: number; offset_x: number; offset_y: number }) {
     if (modal.kind !== "align" || !alignData) return;
     await savePhoto(modal.checkInId, modal.viewId, {
@@ -355,7 +434,7 @@ export default function Page() {
         setGalleryNotice(true);
       }
     }
-    setModal({ kind: "none" });
+    nextInSession(modal.checkInId, modal.session);
     void requestPersistence();
     setQuota(await storageEstimate());
     await reload();
@@ -437,6 +516,7 @@ export default function Page() {
             }}
             onEditPhoto={(photo) => setModal({ kind: "realign", photo })}
             onNewCheckIn={() => setModal({ kind: "checkin" })}
+            onStartSession={() => void startSession()}
             onEditCheckIn={() => current && setModal({ kind: "checkin", editing: current })}
             onMoveToTrash={(id) => current && current.id === id && handleMoveToTrash(id)}
             onOpenSettings={() => setModal({ kind: "settings" })}
@@ -465,9 +545,16 @@ export default function Page() {
                   onSelect={setIndex}
                 />
                 <button
+                  onClick={() => void startSession()}
+                  aria-label="Fotos de hoy"
+                  className="ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition active:scale-95"
+                >
+                  <IconCamera className="h-5 w-5" />
+                </button>
+                <button
                   onClick={() => setModal({ kind: "checkin" })}
                   aria-label="Nuevo registro"
-                  className="ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition active:scale-95"
+                  className="ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-200 ring-1 ring-white/10 transition active:scale-95"
                 >
                   <IconPlus className="h-5 w-5" />
                 </button>
@@ -485,13 +572,29 @@ export default function Page() {
                       <path d="m15 18-6-6 6-6" />
                     </svg>
                   </button>
-                  <button
-                    onClick={() => setModal({ kind: "checkin" })}
-                    className="flex items-center gap-2 rounded-full bg-accent px-6 py-3.5 text-sm font-bold text-on-accent shadow-lg shadow-black/20 transition active:scale-95"
-                  >
-                    <IconPlus className="h-4 w-4" />
-                    Nuevo registro
-                  </button>
+                  <div className="flex items-center gap-2">
+                    {todayMissing === null || todayMissing.length > 0 ? (
+                      <button
+                        onClick={() => void startSession()}
+                        className="flex items-center gap-2 rounded-full bg-accent px-6 py-3.5 text-sm font-bold text-on-accent shadow-lg shadow-black/20 transition active:scale-95"
+                      >
+                        <IconCamera className="h-4 w-4" />
+                        {todayMissing === null || todayMissing.length === views.length ? "Fotos de hoy" : `Completar hoy (${todayMissing.length})`}
+                      </button>
+                    ) : (
+                      <span className="flex items-center gap-1.5 rounded-full bg-zinc-900 px-4 py-3 text-xs font-semibold text-zinc-300 ring-1 ring-white/10">
+                        ✓ Fotos de hoy hechas
+                      </span>
+                    )}
+                    <button
+                      onClick={() => setModal({ kind: "checkin" })}
+                      aria-label="Nuevo registro (otra fecha, peso o medidas)"
+                      title="Nuevo registro"
+                      className="flex h-12 w-12 items-center justify-center rounded-full bg-zinc-900 text-zinc-200 ring-1 ring-white/10 transition active:scale-95"
+                    >
+                      <IconPlus className="h-5 w-5" />
+                    </button>
+                  </div>
                   <button
                     onClick={() => go(1)}
                     disabled={index >= checkIns.length - 1}
@@ -530,7 +633,15 @@ export default function Page() {
           const f = e.target.files?.[0];
           e.target.value = "";
           if (f && current && pendingView.current) {
-            setModal({ kind: "align", checkInId: current.id, viewId: pendingView.current, file: f, fromGallery: true });
+            setModal({
+              kind: "align",
+              checkInId: current.id,
+              viewId: pendingView.current,
+              file: f,
+              fromGallery: true,
+              session: pendingSession.current,
+            });
+            pendingSession.current = undefined;
           }
         }}
       />
@@ -644,6 +755,14 @@ export default function Page() {
         </div>
       )}
 
+      {flash && (
+        <div className="fixed inset-x-0 top-4 z-[60] flex justify-center px-4 pointer-events-none">
+          <div role="status" className="rounded-full bg-zinc-800/95 px-5 py-3 text-sm font-medium text-zinc-100 ring-1 ring-white/10 shadow-xl backdrop-blur-sm">
+            {flash}
+          </div>
+        </div>
+      )}
+
       {galleryNotice && (
         <div className="fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 pointer-events-none">
           <div
@@ -706,6 +825,7 @@ export default function Page() {
             <button
               onClick={() => {
                 pendingView.current = modal.viewId;
+                pendingSession.current = undefined;
                 setModal({ kind: "none" });
                 // El click va en el mismo gesto del usuario: diferirlo con
                 // setTimeout haria que iOS no abriese el selector de archivos.
@@ -727,14 +847,26 @@ export default function Page() {
 
       {modal.kind === "camera" && (
         <CameraCapture
+          key={modal.viewId}
           viewId={modal.viewId}
           guides={parseGuidesSafe(views.find((v) => v.id === modal.viewId)?.guides)}
+          progress={
+            modal.session
+              ? {
+                  step: modal.session.step,
+                  total: modal.session.total,
+                  name: views.find((v) => v.id === modal.viewId)?.name ?? "",
+                }
+              : undefined
+          }
+          onSkip={modal.session ? () => nextInSession(modal.checkInId, modal.session) : undefined}
           onCapture={(file) =>
-            setModal({ kind: "align", checkInId: modal.checkInId, viewId: modal.viewId, file })
+            setModal({ kind: "align", checkInId: modal.checkInId, viewId: modal.viewId, file, session: modal.session })
           }
           onCancel={() => setModal({ kind: "none" })}
           onUseFile={() => {
             pendingView.current = modal.viewId;
+            pendingSession.current = modal.session;
             setModal({ kind: "none" });
             fileRef.current?.click();
           }}

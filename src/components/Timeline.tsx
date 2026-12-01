@@ -44,6 +44,7 @@ export default function Timeline({
   onAddPhoto,
   onEditPhoto,
   onNewCheckIn,
+  onStartSession,
   onEditCheckIn,
   onMoveToTrash,
   onOpenSettings,
@@ -58,6 +59,7 @@ export default function Timeline({
   onAddPhoto: (viewId: string) => void;
   onEditPhoto: (photo: Photo) => void;
   onNewCheckIn: () => void;
+  onStartSession?: () => void;
   onEditCheckIn: () => void;
   onMoveToTrash: (id: string) => void;
   onOpenSettings: () => void;
@@ -175,7 +177,7 @@ export default function Timeline({
         <div>
           <h1 className="text-xl font-bold tracking-tight">Empieza tu seguimiento</h1>
           <p className="mt-1.5 text-sm text-zinc-400">
-            Crea tu primer registro con fecha y peso, y sube tus fotos alineadas.
+            La app te guía vista por vista con la cámara y tus guías. El peso lo añades cuando quieras.
           </p>
         </div>
         <ul className="mx-auto max-w-xs space-y-2 text-left text-xs leading-relaxed text-zinc-400">
@@ -196,18 +198,27 @@ export default function Timeline({
           </li>
         </ul>
         <button
-          onClick={onNewCheckIn}
-          className="rounded-full bg-accent px-8 py-3.5 font-semibold text-on-accent shadow-lg shadow-black/20 transition active:scale-95"
+          onClick={onStartSession ?? onNewCheckIn}
+          className="flex items-center gap-2 rounded-full bg-accent px-8 py-3.5 font-semibold text-on-accent shadow-lg shadow-black/20 transition active:scale-95"
         >
-          Crear el primer registro
+          <IconCamera className="h-5 w-5" />
+          Hacer mis primeras fotos
         </button>
-        <button
-          onClick={onOpenSettings}
-          aria-label="Ajustes"
-          className="min-h-11 px-3 text-sm text-zinc-400 underline underline-offset-4"
-        >
-          Ajustes
-        </button>
+        <div className="flex items-center gap-4">
+          <button
+            onClick={onNewCheckIn}
+            className="min-h-11 px-1 text-sm text-zinc-400 underline underline-offset-4"
+          >
+            Registro de otra fecha
+          </button>
+          <button
+            onClick={onOpenSettings}
+            aria-label="Ajustes"
+            className="min-h-11 px-1 text-sm text-zinc-400 underline underline-offset-4"
+          >
+            Ajustes
+          </button>
+        </div>
       </div>
     );
   }
