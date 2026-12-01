@@ -4,8 +4,10 @@ import { useEffect, useMemo, useRef, useState } from "react";
 import type { CheckIn, Photo, Settings, ViewProfile } from "@/lib/db";
 import { photosOf } from "@/lib/db";
 import { objectUrl } from "@/lib/storage";
-import { bmi, fmtDate, kgToLb, spansMultipleYears , MEASUREMENT_FIELDS} from "@/lib/utils";
+import { bmi, kgToLb, spansMultipleYears, MEASUREMENT_FIELDS } from "@/lib/utils";
 import AlignedPhoto from "./AlignedPhoto";
+import Filmstrip from "./Filmstrip";
+import { checkInContext, fmtDelta } from "@/lib/insights";
 import {
   IconShield,
   IconLock,
@@ -157,15 +159,12 @@ export default function Timeline({
   const filledMeasures =
     settings.show_weight && current ? MEASUREMENT_FIELDS.filter((f) => current[f.key] != null) : [];
 
-  function weightLabel(): string | null {
-    if (!current?.weight_kg) return null;
-    if (settings.weight_unit === "lb") return `${kgToLb(current.weight_kg)} lb`;
-    return `${current.weight_kg} kg`;
-  }
+  const ctx = useMemo(() => checkInContext(checkIns, index), [checkIns, index]);
+  const toUnit = (kg: number) => (settings.weight_unit === "lb" ? kgToLb(kg) : kg);
 
   function bmiLabel(): string | null {
     if (!current?.weight_kg || !settings.height_cm) return null;
-    return `IMC ${bmi(current.weight_kg, settings.height_cm)}`;
+    return `IMC ${num(bmi(current.weight_kg, settings.height_cm))}`;
   }
 
   if (checkIns.length === 0) {
@@ -245,15 +244,24 @@ export default function Timeline({
         }
       }}
     >
-      <header className="sticky top-0 z-20 border-b border-white/5 bg-zinc-950/70 backdrop-blur-md">
-        <div className="flex flex-wrap items-center justify-between gap-y-2 px-4 py-3">
-          <span className="text-base font-bold tracking-tight">
-            Body<span className="text-accent">TRAQ</span>
-          </span>
-          <div className="flex flex-wrap items-center justify-end gap-1.5">
+      <header className="sticky top-0 z-20 border-b border-white/5 bg-zinc-950/80 backdrop-blur-md">
+        <div className="flex items-start justify-between gap-3 px-4 pt-4">
+          <div className="min-w-0">
+            {ctx && (
+              <p className="text-[11px] font-semibold tracking-widest text-accent uppercase">
+                {settings.show_date && current ? `${weekday(current.date)} · ` : ""}Semana {ctx.week}
+              </p>
+            )}
+            {settings.show_date && current && (
+              <h1 className="mt-0.5 text-[26px] leading-tight font-bold tracking-tight">
+                {bigDate(current.date, spansMultipleYears(checkIns.map((c) => c.date)))}
+              </h1>
+            )}
+          </div>
+          <div className="flex shrink-0 items-center gap-1.5">
             <button
               onClick={onEditCheckIn}
-              className="flex items-center gap-1.5 rounded-full bg-zinc-900 min-h-11 px-3.5 py-2 text-xs font-medium text-zinc-300 ring-1 ring-white/10 transition active:scale-95"
+              className="flex min-h-11 items-center gap-1.5 rounded-full bg-zinc-900 px-3.5 text-xs font-medium text-zinc-300 ring-1 ring-white/10 transition active:scale-95"
             >
               <IconPencil className="h-3.5 w-3.5" />
               Editar
@@ -272,46 +280,66 @@ export default function Timeline({
             </button>
           </div>
         </div>
-        <div className="pb-3 text-center">
-          {settings.show_date && current && (
-            <div className="text-sm font-semibold">{fmtDate(current.date, spansMultipleYears(checkIns.map((c) => c.date)))}</div>
+
+        <div className="flex flex-wrap items-center gap-1.5 px-4 pt-2.5 pb-3">
+          {settings.show_weight && current?.weight_kg != null && (
+            <span className="mr-1 text-lg font-semibold tabular-nums">
+              {num(toUnit(current.weight_kg))}
+              <span className="ml-0.5 text-xs font-medium text-zinc-400">{settings.weight_unit}</span>
+            </span>
           )}
-          <div className="text-xs text-zinc-400 tabular-nums">
-            {[settings.show_weight ? weightLabel() : null, settings.show_bmi ? bmiLabel() : null]
-              .filter(Boolean)
-              .join(" · ")}
-          </div>
+          {settings.show_weight && current && current.weight_kg == null && (
+            <button
+              onClick={onEditCheckIn}
+              className="min-h-9 rounded-full px-3 text-xs font-medium text-accent ring-1 ring-accent/40 transition active:scale-95"
+            >
+              + Añadir peso
+            </button>
+          )}
+          {settings.show_weight && ctx?.weightDeltaPrev != null && (
+            <Chip label="vs anterior" value={`${fmtDelta(toUnit(ctx.weightDeltaPrev))} ${settings.weight_unit}`} />
+          )}
+          {settings.show_weight && ctx?.weightDeltaStart != null && (
+            <Chip label="desde el inicio" value={`${fmtDelta(toUnit(ctx.weightDeltaStart))} ${settings.weight_unit}`} strong />
+          )}
+          {settings.show_bmi && bmiLabel() && <Chip value={bmiLabel()!} />}
           {filledMeasures.length > 0 && (
-            // Medidas plegadas: solo las rellenadas de ESTE registro. El estado
-            // abierto/cerrado vive aqui (no en el registro), asi que se mantiene
-            // al cambiar de fecha y se pueden comparar. Sin medidas no hay boton.
-            <div className="mt-1.5 px-4">
-              <button
-                onClick={() => setShowMeasures((v) => !v)}
-                aria-expanded={showMeasures}
-                aria-controls="measures-panel"
-                className="mx-auto flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-accent transition active:scale-95"
-              >
-                {showMeasures ? "Ver menos" : `Ver más · ${filledMeasures.length} medida${filledMeasures.length > 1 ? "s" : ""}`}
-                <IconChevronR className={`h-3.5 w-3.5 transition-transform ${showMeasures ? "-rotate-90" : "rotate-90"}`} />
-              </button>
-              {showMeasures && (
-                <dl
-                  id="measures-panel"
-                  className="mx-auto mb-1 grid max-w-sm grid-cols-2 gap-x-6 gap-y-1.5 rounded-2xl bg-zinc-900 px-4 py-3 text-left ring-1 ring-white/10"
-                >
-                  {filledMeasures.map((f) => (
-                    <div key={f.key} className="flex items-baseline justify-between gap-2">
-                      <dt className="text-xs text-zinc-400">{f.label}</dt>
-                      <dd className="text-sm font-semibold text-zinc-100 tabular-nums">{current![f.key]} cm</dd>
-                    </div>
-                  ))}
-                </dl>
-              )}
-            </div>
+            <button
+              onClick={() => setShowMeasures((v) => !v)}
+              aria-expanded={showMeasures}
+              aria-controls="measures-panel"
+              className="flex min-h-9 items-center gap-1 rounded-full px-2.5 text-xs font-medium text-accent transition active:scale-95"
+            >
+              {filledMeasures.length} medida{filledMeasures.length > 1 ? "s" : ""}
+              <IconChevronR className={`h-3.5 w-3.5 transition-transform ${showMeasures ? "-rotate-90" : "rotate-90"}`} />
+            </button>
           )}
         </div>
+        {showMeasures && filledMeasures.length > 0 && (
+          // Medidas plegadas: solo las rellenadas de ESTE registro. El estado
+          // abierto/cerrado vive aqui, asi se mantiene al cambiar de fecha.
+          <dl
+            id="measures-panel"
+            className="mx-4 mb-3 grid grid-cols-2 gap-x-6 gap-y-1.5 rounded-2xl bg-zinc-900 px-4 py-3 ring-1 ring-white/10"
+          >
+            {filledMeasures.map((f) => (
+              <div key={f.key} className="flex items-baseline justify-between gap-2">
+                <dt className="text-xs text-zinc-400">{f.label}</dt>
+                <dd className="text-sm font-semibold text-zinc-100 tabular-nums">{num(current![f.key]!)} cm</dd>
+              </div>
+            ))}
+          </dl>
+        )}
       </header>
+
+      <Filmstrip
+        checkIns={checkIns}
+        index={index}
+        viewOrder={views.map((v) => v.id)}
+        settings={settings}
+        onIndex={onIndex}
+        refreshKey={refreshKey}
+      />
 
       <div className="flex flex-wrap items-center justify-center gap-2 px-3 pt-3 pb-1">
         {views.length > 1 && countOptions.length > 1 && (
@@ -461,5 +489,32 @@ export default function Timeline({
       </main>
 
     </div>
+  );
+}
+
+const num = (n: number) => n.toLocaleString("es-ES", { maximumFractionDigits: 1 });
+
+function weekday(iso: string): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d).toLocaleDateString("es-ES", { weekday: "long" });
+}
+
+function bigDate(iso: string, withYear: boolean): string {
+  const [y, m, d] = iso.split("-").map(Number);
+  return new Date(y, m - 1, d)
+    .toLocaleDateString("es-ES", { day: "numeric", month: "long", ...(withYear ? { year: "numeric" as const } : {}) })
+    .replace(/^./, (c) => c.toUpperCase());
+}
+
+function Chip({ value, label, strong }: { value: string; label?: string; strong?: boolean }) {
+  return (
+    <span
+      className={`inline-flex min-h-7 items-center gap-1 rounded-full px-2.5 text-xs tabular-nums ring-1 ${
+        strong ? "bg-accent/10 text-zinc-100 ring-accent/30" : "bg-zinc-900 text-zinc-300 ring-white/10"
+      }`}
+    >
+      <span className="font-semibold">{value}</span>
+      {label && <span className="text-zinc-500">{label}</span>}
+    </span>
   );
 }

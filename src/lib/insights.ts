@@ -200,3 +200,41 @@ export function buildTips(checkIns: CheckIn[], today: string, max = 3): Tip[] {
 
   return tips.slice(0, max);
 }
+
+export interface CheckInContext {
+  week: number; // semana del seguimiento (1 = la del primer registro)
+  daysFromStart: number;
+  weightDeltaPrev: number | null; // vs el registro anterior con peso
+  weightDeltaStart: number | null; // vs el primer registro con peso
+}
+
+// Contexto de un registro para la cabecera de Fotos. La lista llega ordenada
+// de mas antiguo a mas reciente (como en el timeline).
+export function checkInContext(checkIns: CheckIn[], index: number): CheckInContext | null {
+  const cur = checkIns[index];
+  if (!cur || checkIns.length === 0) return null;
+  const daysFromStart = Math.max(0, daysBetween(checkIns[0].date, cur.date));
+  let weightDeltaPrev: number | null = null;
+  let weightDeltaStart: number | null = null;
+  if (cur.weight_kg != null) {
+    for (let i = index - 1; i >= 0; i--) {
+      const w = checkIns[i].weight_kg;
+      if (w != null) {
+        weightDeltaPrev = Math.round((cur.weight_kg - w) * 10) / 10;
+        break;
+      }
+    }
+    const firstIdx = checkIns.findIndex((c) => c.weight_kg != null);
+    if (firstIdx >= 0 && firstIdx < index) {
+      weightDeltaStart = Math.round((cur.weight_kg - checkIns[firstIdx].weight_kg!) * 10) / 10;
+    }
+  }
+  return { week: Math.floor(daysFromStart / 7) + 1, daysFromStart, weightDeltaPrev, weightDeltaStart };
+}
+
+// "−0,4" / "+1,2" / "±0" con coma decimal, para cambios de peso o medidas.
+export function fmtDelta(n: number, decimals = 1): string {
+  if (Math.abs(n) < 0.05) return "±0";
+  const s = Math.abs(n).toLocaleString("es-ES", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+  return `${n < 0 ? "−" : "+"}${s}`;
+}

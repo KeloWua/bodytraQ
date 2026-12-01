@@ -524,7 +524,12 @@ export default function Page() {
           />
         )}
         {tab === "evolucion" && (
-          <EvolutionView checkIns={checkIns} settings={settings} />
+          <EvolutionView
+            checkIns={checkIns}
+            settings={settings}
+            views={views}
+            onCompare={() => setModal({ kind: "compare" })}
+          />
         )}
       </div>
 
