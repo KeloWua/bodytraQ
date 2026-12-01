@@ -10,7 +10,6 @@ import {
   IconCamera,
   IconChevronL,
   IconChevronR,
-  IconGear,
   IconGuides,
   IconPencil,
   IconTrash,
@@ -168,7 +167,7 @@ export default function Timeline({
     return (
       <div className="relative z-10 flex min-h-full flex-col items-center justify-center gap-5 p-8 text-center">
         <div className="flex h-20 w-20 items-center justify-center rounded-full bg-zinc-900 ring-1 ring-white/10">
-          <IconCamera className="h-9 w-9 text-lime-400" />
+          <IconCamera className="h-9 w-9 text-accent" />
         </div>
         <div>
           <h1 className="text-xl font-bold tracking-tight">Empieza tu seguimiento</h1>
@@ -178,7 +177,7 @@ export default function Timeline({
         </div>
         <button
           onClick={onNewCheckIn}
-          className="rounded-full bg-lime-400 px-8 py-3.5 font-semibold text-black shadow-lg shadow-lime-400/20 transition active:scale-95"
+          className="rounded-full bg-accent px-8 py-3.5 font-semibold text-on-accent shadow-lg shadow-black/20 transition active:scale-95"
         >
           Crear el primer registro
         </button>
@@ -218,7 +217,7 @@ export default function Timeline({
       <header className="sticky top-0 z-20 border-b border-white/5 bg-zinc-950/70 backdrop-blur-md">
         <div className="flex flex-wrap items-center justify-between gap-y-2 px-4 py-3">
           <span className="text-base font-bold tracking-tight">
-            Body<span className="text-lime-400">TRAQ</span>
+            Body<span className="text-accent">TRAQ</span>
           </span>
           <div className="flex flex-wrap items-center justify-end gap-1.5">
             <button
@@ -234,17 +233,11 @@ export default function Timeline({
                   onMoveToTrash(current.id);
                 }
               }}
-              className="flex items-center gap-1.5 rounded-full bg-zinc-900 min-h-11 px-3.5 py-2 text-xs font-medium text-red-300 ring-1 ring-white/10 transition active:scale-95"
+              aria-label="Mover este registro a la papelera"
+              title="Mover a la papelera"
+              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-400 ring-1 ring-white/10 transition hover:text-red-300 active:scale-95"
             >
-              <IconTrash className="h-3.5 w-3.5" />
-              Papelera
-            </button>
-            <button
-              onClick={onOpenSettings}
-              aria-label="Ajustes"
-              className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-300 ring-1 ring-white/10 transition active:scale-95"
-            >
-              <IconGear className="h-4.5 w-4.5" />
+              <IconTrash className="h-4 w-4" />
             </button>
           </div>
         </div>
@@ -266,7 +259,7 @@ export default function Timeline({
                 onClick={() => setShowMeasures((v) => !v)}
                 aria-expanded={showMeasures}
                 aria-controls="measures-panel"
-                className="mx-auto flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-lime-400 transition active:scale-95"
+                className="mx-auto flex min-h-11 items-center gap-1.5 rounded-full px-3 text-xs font-medium text-accent transition active:scale-95"
               >
                 {showMeasures ? "Ver menos" : `Ver más · ${filledMeasures.length} medida${filledMeasures.length > 1 ? "s" : ""}`}
                 <IconChevronR className={`h-3.5 w-3.5 transition-transform ${showMeasures ? "-rotate-90" : "rotate-90"}`} />
@@ -298,7 +291,7 @@ export default function Timeline({
                 onClick={() => setCount(n)}
                 aria-label={`Ver ${n} foto${n > 1 ? "s" : ""} a la vez`}
                 className={`h-11 w-11 rounded-full text-xs font-semibold transition ${
-                  count === n ? "bg-lime-400 text-black" : "text-zinc-400"
+                  count === n ? "bg-accent text-on-accent" : "text-zinc-400"
                 }`}
               >
                 {n}
@@ -317,7 +310,7 @@ export default function Timeline({
                   onClick={() => setSingleViewId(v.id)}
                   className={`min-h-11 shrink-0 rounded-full px-3.5 py-1.5 text-xs font-medium transition ${
                     (singleViewId ?? views[0]?.id) === v.id
-                      ? "bg-lime-400 text-black"
+                      ? "bg-accent text-on-accent"
                       : "text-zinc-400"
                   }`}
                 >
@@ -357,7 +350,7 @@ export default function Timeline({
           onClick={() => setShowGuides((v) => !v)}
           aria-label="Guías"
           className={`flex h-11 w-11 shrink-0 items-center justify-center rounded-full ring-1 ring-white/10 transition active:scale-95 ${
-            showGuides ? "bg-zinc-800 text-lime-400" : "bg-zinc-900 text-zinc-500"
+            showGuides ? "bg-zinc-800 text-accent" : "bg-zinc-900 text-zinc-500"
           }`}
         >
           <IconGuides className="h-4.5 w-4.5" />
@@ -374,7 +367,7 @@ export default function Timeline({
             role="region"
             aria-labelledby="timeline-notes-heading"
             tabIndex={0}
-            className="max-h-32 overflow-y-auto overscroll-contain rounded-sm text-sm leading-relaxed whitespace-pre-wrap text-zinc-300 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-lime-400"
+            className="max-h-32 overflow-y-auto overscroll-contain rounded-sm text-sm leading-relaxed whitespace-pre-wrap text-zinc-300 [overflow-wrap:anywhere] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent"
           >
             {current.notes}
           </div>
@@ -422,7 +415,7 @@ export default function Timeline({
                     }`}
                   >
                     <IconCamera className={`h-8 w-8 ${storageOk ? "text-zinc-500" : "text-zinc-700"}`} />
-                    <span className={`text-sm font-medium ${storageOk ? "text-lime-400" : "text-zinc-600"}`}>
+                    <span className={`text-sm font-medium ${storageOk ? "text-accent" : "text-zinc-600"}`}>
                       {storageOk ? "Añadir foto" : "Fotos no disponibles (ver Ajustes)"}
                     </span>
                   </button>

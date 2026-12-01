@@ -88,7 +88,7 @@ export default function TrashView({
                     <div className="mt-3 flex gap-2">
                       <button
                         onClick={() => onRestore(item.id)}
-                        className="flex-1 rounded-full bg-lime-400 py-2 text-sm font-bold text-black transition active:scale-95"
+                        className="flex-1 rounded-full bg-accent py-2 text-sm font-bold text-on-accent transition active:scale-95"
                       >
                         Restaurar
                       </button>

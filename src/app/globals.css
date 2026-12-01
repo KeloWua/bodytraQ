@@ -5,19 +5,32 @@ body {
   overscroll-behavior: none;
 }
 
-body {
-  background-color: #09090b;
+/* Sistema de color de BodyTRAQ.
+   - Neutros calidos (se reutiliza la escala "zinc" de Tailwind para no tocar
+     cada componente; aqui se redefine su valor).
+   - Un unico acento sobrio: arena en oscuro, tinta en claro.
+   - Las fotos son las protagonistas: la interfaz no compite con ellas. */
+@theme {
+  --color-zinc-950: #0e0d0c;
+  --color-zinc-900: #171615;
+  --color-zinc-800: #22201e;
+  --color-zinc-700: #34312e;
+  --color-zinc-600: #4a4642;
+  --color-zinc-500: #8a837b;
+  --color-zinc-400: #a8a199;
+  --color-zinc-300: #d2ccc4;
+  --color-zinc-200: #e6e1da;
+  --color-zinc-100: #f4f1ec;
+
+  --color-accent: #e9d8bd;
+  --color-accent-strong: #f3e7d3;
+  --color-on-accent: #1a1714;
 }
 
-/* Resplandor sutil superior */
-body::before {
-  content: "";
-  position: fixed;
-  inset: 0;
-  pointer-events: none;
-  background:
-    radial-gradient(ellipse 80% 40% at 50% -10%, rgba(163, 230, 53, 0.06), transparent);
-  z-index: 0;
+body {
+  background-color: var(--color-zinc-950);
+  -webkit-font-smoothing: antialiased;
+  font-feature-settings: "cv11", "ss01";
 }
 
 input[type="date"],
@@ -56,33 +69,34 @@ textarea {
 
 /* Tema claro — solo activo cuando html tiene la clase "light" */
 html.light {
-  --color-zinc-950: #f4f4f5;
+  --color-zinc-950: #f6f3ee;
   --color-zinc-900: #ffffff;
-  --color-zinc-800: #f4f4f5;
-  --color-zinc-700: #e4e4e7;
-  --color-zinc-600: #d4d4d8;
-  --color-zinc-500: #71717a;
-  --color-zinc-400: #52525b;
-  --color-zinc-300: #3f3f46;
-  --color-zinc-200: #27272a;
-  --color-zinc-100: #18181b;
-  --color-neutral-950: #fafafa;
-  --color-neutral-500: #737373;
-  --color-neutral-400: #525252;
-  --color-white: #18181b;
-  --color-lime-400: #84cc16;
-  --color-lime-300: #65a30d;
-  --color-red-500: #dc2626;
-  --color-red-400: #dc2626;
-  --color-red-300: #dc2626;
-  --color-red-200: #b91c1c;
-  --color-amber-500: #d97706;
-  --color-amber-300: #b45309;
-  --color-amber-200: #92400e;
+  --color-zinc-800: #f1ede7;
+  --color-zinc-700: #e4ded6;
+  --color-zinc-600: #d3ccc2;
+  --color-zinc-500: #746d65;
+  --color-zinc-400: #5c564f;
+  --color-zinc-300: #45403a;
+  --color-zinc-200: #2e2a26;
+  --color-zinc-100: #1c1917;
+  --color-neutral-950: #f6f3ee;
+  --color-neutral-500: #746d65;
+  --color-neutral-400: #5c564f;
+  --color-white: #1c1917;
+  --color-accent: #2b2622;
+  --color-accent-strong: #1c1917;
+  --color-on-accent: #faf7f2;
+  --color-red-500: #c2410c;
+  --color-red-400: #c2410c;
+  --color-red-300: #c2410c;
+  --color-red-200: #9a3412;
+  --color-amber-500: #b45309;
+  --color-amber-300: #92400e;
+  --color-amber-200: #78350f;
 }
 
 html.light body {
-  background-color: #fafafa;
+  background-color: var(--color-zinc-950);
 }
 
 html.light input[type="date"],

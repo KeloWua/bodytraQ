@@ -30,7 +30,7 @@ export default function SecuritySection({
   const [err, setErr] = useState<string | null>(null);
 
   const inputCls =
-    "w-full rounded-xl bg-zinc-800/70 px-4 min-h-11 py-2.5 text-sm ring-1 ring-white/10 outline-none focus:ring-lime-400";
+    "w-full rounded-xl bg-zinc-800/70 px-4 min-h-11 py-2.5 text-sm ring-1 ring-white/10 outline-none focus:ring-accent";
 
   async function run(fn: () => Promise<void>, okMsg: string) {
     setBusy(true);
@@ -95,7 +95,7 @@ export default function SecuritySection({
             >
               <span
                 className={`mt-0.5 flex h-5 w-5 shrink-0 items-center justify-center rounded-md ring-1 transition ${
-                  understood ? "border-transparent bg-lime-400 text-black" : "border-transparent bg-zinc-800 ring-white/15"
+                  understood ? "border-transparent bg-accent text-on-accent" : "border-transparent bg-zinc-800 ring-white/15"
                 }`}
               >
                 {understood && (
@@ -111,7 +111,7 @@ export default function SecuritySection({
             <button
               disabled={busy || pw1.length < 8 || pw1 !== pw2 || !understood}
               onClick={() => void run(() => enableProtection(pw1), "Protección activada. Tus fotos y notas ya están cifradas.")}
-              className="w-full rounded-full bg-lime-400 min-h-11 py-2.5 text-sm font-bold text-black transition active:scale-95 disabled:opacity-50"
+              className="w-full rounded-full bg-accent min-h-11 py-2.5 text-sm font-bold text-on-accent transition active:scale-95 disabled:opacity-50"
             >
               {busy ? "Cifrando tus datos…" : "Activar protección"}
             </button>
@@ -187,7 +187,7 @@ export default function SecuritySection({
           </div>
         </>
       )}
-      {msg && <p className="mt-3 text-xs text-lime-300">{msg}</p>}
+      {msg && <p className="mt-3 text-xs text-accent-strong">{msg}</p>}
       {err && <p className="mt-3 text-xs text-red-400">{err}</p>}
     </section>
   );

@@ -35,6 +35,13 @@ export default function EvolutionView({
 }) {
   const [range, setRange] = useState<RangeKey>("Todo");
   const [metric, setMetric] = useState<MetricKey>("weight");
+  // Solo lo justo a la vista: Peso siempre; las medidas, plegadas y solo las
+  // que tienen algun dato registrado.
+  const [showMeasures, setShowMeasures] = useState(false);
+  const measuresWithData = useMemo(
+    () => MEASUREMENT_FIELDS.filter((f) => checkIns.some((c) => c[f.key] != null)),
+    [checkIns],
+  );
 
   const metricLabel =
     metric === "weight" ? "Peso" : MEASUREMENT_FIELDS.find((f) => f.key === metric)!.label;
@@ -100,19 +107,36 @@ export default function EvolutionView({
           onClick={() => setMetric("weight")}
           className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition ${
             metric === "weight"
-              ? "bg-lime-400 text-black"
+              ? "bg-accent text-on-accent"
               : "bg-zinc-800 text-zinc-400 ring-1 ring-white/10"
           }`}
         >
           Peso
         </button>
-        {MEASUREMENT_FIELDS.map((f) => (
+        {measuresWithData.length > 0 && (
+          <button
+            onClick={() => setShowMeasures((v) => !v)}
+            aria-expanded={showMeasures}
+            className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition ${
+              metric !== "weight" && !showMeasures
+                ? "bg-accent text-on-accent"
+                : "bg-zinc-800 text-zinc-400 ring-1 ring-white/10"
+            }`}
+          >
+            {metric !== "weight" && !showMeasures ? metricLabel : "Medidas"}
+            <span className="ml-1 text-xs opacity-70">{showMeasures ? "▴" : `▾ ${measuresWithData.length}`}</span>
+          </button>
+        )}
+      </div>
+      {showMeasures && (
+      <div className="mb-3 flex flex-wrap gap-2">
+        {measuresWithData.map((f) => (
           <button
             key={f.key}
-            onClick={() => setMetric(f.key)}
+            onClick={() => { setMetric(f.key); setShowMeasures(false); }}
             className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition ${
               metric === f.key
-                ? "bg-lime-400 text-black"
+                ? "bg-accent text-on-accent"
                 : "bg-zinc-800 text-zinc-400 ring-1 ring-white/10"
             }`}
           >
@@ -120,6 +144,7 @@ export default function EvolutionView({
           </button>
         ))}
       </div>
+      )}
 
       {/* Rango de fechas */}
       <div className="mb-4 flex flex-wrap gap-2">
@@ -129,7 +154,7 @@ export default function EvolutionView({
             onClick={() => setRange(r.key)}
             className={`min-h-11 rounded-full px-4 py-2 text-sm font-semibold transition ${
               range === r.key
-                ? "bg-lime-400 text-black"
+                ? "bg-accent text-on-accent"
                 : "bg-zinc-800 text-zinc-400 ring-1 ring-white/10"
             }`}
           >
@@ -293,7 +318,7 @@ function MetricChart({
         <polyline
           points={polylinePoints}
           fill="none"
-          className="stroke-lime-400"
+          className="stroke-accent"
           strokeWidth={2}
           strokeLinejoin="round"
           strokeLinecap="round"
@@ -301,7 +326,7 @@ function MetricChart({
 
         {/* Dots */}
         {points.map((p, i) => (
-          <circle key={i} cx={x(p.ts)} cy={y(p.value)} r={3} className="fill-lime-400" />
+          <circle key={i} cx={x(p.ts)} cy={y(p.value)} r={3} className="fill-accent" />
         ))}
       </svg>
     </div>

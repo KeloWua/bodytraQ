@@ -29,7 +29,7 @@ export function baseCoverStyle(width: number, height: number): React.CSSProperti
   return { width: "100%", height: "auto", maxHeight: "none" };
 }
 
-export function GuideLayer({ strokes, color = "#84cc16" }: { strokes: Stroke[]; color?: string }) {
+export function GuideLayer({ strokes, color = "#3fd8ff" }: { strokes: Stroke[]; color?: string }) {
   if (!strokes.length) return null;
   return (
     <svg
@@ -125,7 +125,7 @@ export default function AlignedPhoto({
       {showGuides && guides && guides.length > 0 && <GuideLayer strokes={guides} />}
       {badges}
       {editable && (
-        <span className="pointer-events-none absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-zinc-950/70 text-lime-300 ring-1 ring-white/15 backdrop-blur-sm">
+        <span className="pointer-events-none absolute top-2 right-2 flex h-8 w-8 items-center justify-center rounded-full bg-zinc-950/70 text-accent-strong ring-1 ring-white/15 backdrop-blur-sm">
           <IconPencil className="h-4 w-4" />
         </span>
       )}

@@ -289,7 +289,7 @@ export default function CompareSheet({
               onClick={() => setViewId(v.id)}
               className={`shrink-0 rounded-full px-4 py-2 text-xs font-semibold ring-1 transition ${
                 v.id === viewId
-                  ? "bg-lime-400 text-black ring-lime-400"
+                  ? "bg-accent text-on-accent ring-accent"
                   : "bg-zinc-900 text-zinc-400 ring-white/10 active:scale-95"
               }`}
             >
@@ -408,9 +408,9 @@ export default function CompareSheet({
                 onPointerDown={handleDividerPointerDown}
               >
                 {/* Línea visual fina centrada */}
-                <div className="mx-auto h-full w-px bg-lime-400/50" />
+                <div className="mx-auto h-full w-px bg-accent/50" />
                 {/* Botón central (handle) transparente */}
-                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-10 w-8 rounded-full bg-lime-400/10 ring-1 ring-white/20 shadow-lg flex items-center justify-center">
+                <div className="absolute top-1/2 left-1/2 -translate-x-1/2 -translate-y-1/2 h-10 w-8 rounded-full bg-accent/10 ring-1 ring-white/20 shadow-lg flex items-center justify-center">
                   <div className="w-0.5 h-4 bg-white/40 rounded-full" />
                 </div>
               </div>

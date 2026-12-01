@@ -460,7 +460,7 @@ export default function Page() {
                 <button
                   onClick={() => setModal({ kind: "checkin" })}
                   aria-label="Nuevo registro"
-                  className="ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-lime-400 text-black transition active:scale-95"
+                  className="ml-2 flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-accent text-on-accent transition active:scale-95"
                 >
                   <IconPlus className="h-5 w-5" />
                 </button>
@@ -480,7 +480,7 @@ export default function Page() {
                   </button>
                   <button
                     onClick={() => setModal({ kind: "checkin" })}
-                    className="flex items-center gap-2 rounded-full bg-lime-400 px-6 py-3.5 text-sm font-bold text-black shadow-lg shadow-lime-400/25 transition active:scale-95"
+                    className="flex items-center gap-2 rounded-full bg-accent px-6 py-3.5 text-sm font-bold text-on-accent shadow-lg shadow-black/20 transition active:scale-95"
                   >
                     <IconPlus className="h-4 w-4" />
                     Nuevo registro
@@ -629,7 +629,7 @@ export default function Page() {
             </span>
             <button
               onClick={() => handleUndoTrash(undoToast.checkInId)}
-              className="min-h-11 rounded-full bg-lime-400 px-4 py-1.5 text-sm font-bold text-black transition active:scale-95"
+              className="min-h-11 rounded-full bg-accent px-4 py-1.5 text-sm font-bold text-on-accent transition active:scale-95"
             >
               Deshacer
             </button>
@@ -651,7 +651,7 @@ export default function Page() {
             <div className="mt-3 flex gap-2">
               <button
                 onClick={() => setGalleryNotice(false)}
-                className="min-h-11 flex-1 rounded-full bg-lime-400 px-4 text-sm font-bold text-black transition active:scale-95"
+                className="min-h-11 flex-1 rounded-full bg-accent px-4 text-sm font-bold text-on-accent transition active:scale-95"
               >
                 Entendido
               </button>
@@ -688,7 +688,7 @@ export default function Page() {
               }
               className="flex w-full items-center gap-3 rounded-2xl bg-zinc-800 p-4 text-left ring-1 ring-white/10 transition active:scale-[0.98]"
             >
-              <IconCamera className="h-6 w-6 shrink-0 text-lime-400" />
+              <IconCamera className="h-6 w-6 shrink-0 text-accent" />
               <span>
                 <span className="block text-sm font-semibold">Cámara con guías</span>
                 <span className="block text-xs text-zinc-400">

@@ -204,7 +204,7 @@ export default function DateSlider({
               <div
                 className={`rounded-full transition-all ${
                   isActive
-                    ? "h-3 w-3 bg-lime-400 ring-2 ring-lime-400/50"
+                    ? "h-3 w-3 bg-accent ring-2 ring-accent/50"
                     : "h-1.5 w-1.5 bg-zinc-500"
                 }`}
               />
@@ -231,7 +231,7 @@ export default function DateSlider({
             onClick={() => onSelect(i)}
             className={`flex min-w-[4.25rem] shrink-0 flex-col items-center rounded-lg px-2 py-1 text-center transition-colors ${
               i === index
-                ? "bg-lime-400"
+                ? "bg-accent"
                 : "bg-zinc-800/60"
             }`}
           >

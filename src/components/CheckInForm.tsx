@@ -106,13 +106,13 @@ export default function CheckInForm({
                 return <button key={day} type="button" disabled={future || occupied || saving}
                   aria-label={`${fmtDate(day)}: ${reason}`} aria-pressed={date === day}
                   title={reason} onClick={() => { setDate(day); setError(""); }}
-                  className={`relative h-11 min-w-0 rounded-lg text-sm disabled:cursor-not-allowed disabled:text-zinc-600 ${date === day ? "bg-lime-400 font-bold text-black" : "text-zinc-200 enabled:hover:bg-zinc-700"}`}>
+                  className={`relative h-11 min-w-0 rounded-lg text-sm disabled:cursor-not-allowed disabled:text-zinc-600 ${date === day ? "bg-accent font-bold text-on-accent" : "text-zinc-200 enabled:hover:bg-zinc-700"}`}>
                   {i + 1}{occupied && <span aria-hidden="true" className="absolute bottom-1 left-1/2 h-1 w-1 -translate-x-1/2 rounded-full bg-zinc-500" />}
                 </button>;
               })}
             </div>
             <p className="mt-1 text-xs text-zinc-400">Días futuros y registrados desactivados. Para añadir fotos o editar un día registrado, ábrelo en la pantalla principal.</p>
-            <p className="mt-2 text-sm text-lime-300" aria-live="polite">{date ? fmtDate(date) : "Elige un día disponible"}</p>
+            <p className="mt-2 text-sm text-accent-strong" aria-live="polite">{date ? fmtDate(date) : "Elige un día disponible"}</p>
           </div>
         )}
         <label className="mb-1.5 block text-[11px] font-medium tracking-widest text-zinc-500 uppercase">
@@ -126,7 +126,7 @@ export default function CheckInForm({
           value={weight}
           onChange={(e) => setWeight(e.target.value)}
           placeholder={unit === "lb" ? "176,4" : "80"}
-          className="mb-4 w-full min-h-11 rounded-xl bg-zinc-800/70 px-4 py-3 text-white ring-1 ring-white/10 outline-none focus:ring-lime-400"
+          className="mb-4 w-full min-h-11 rounded-xl bg-zinc-800/70 px-4 py-3 text-white ring-1 ring-white/10 outline-none focus:ring-accent"
         />
         <label className="mb-1.5 block text-[11px] font-medium tracking-widest text-zinc-500 uppercase">
           Notas (opcional)
@@ -135,7 +135,7 @@ export default function CheckInForm({
           value={notes}
           onChange={(e) => setNotes(e.target.value)}
           rows={2}
-          className="mb-5 w-full min-h-11 rounded-xl bg-zinc-800/70 px-4 py-3 text-white ring-1 ring-white/10 outline-none focus:ring-lime-400"
+          className="mb-5 w-full min-h-11 rounded-xl bg-zinc-800/70 px-4 py-3 text-white ring-1 ring-white/10 outline-none focus:ring-accent"
         />
         <button
           type="button"
@@ -163,7 +163,7 @@ export default function CheckInForm({
                   min="0"
                   value={measures[key]}
                   onChange={(e) => setMeasures((m) => ({ ...m, [key]: e.target.value }))}
-                  className="w-full min-h-11 rounded-xl bg-zinc-800/70 px-4 py-3 text-white ring-1 ring-white/10 outline-none focus:ring-lime-400"
+                  className="w-full min-h-11 rounded-xl bg-zinc-800/70 px-4 py-3 text-white ring-1 ring-white/10 outline-none focus:ring-accent"
                 />
               </div>
             ))}
@@ -182,7 +182,7 @@ export default function CheckInForm({
           <button
             disabled={saving || !date}
             onClick={submit}
-            className="flex-1 rounded-full bg-lime-400 py-3 text-sm font-bold text-black shadow-lg shadow-lime-400/20 transition active:scale-95 disabled:opacity-40"
+            className="flex-1 rounded-full bg-accent py-3 text-sm font-bold text-on-accent shadow-lg shadow-black/20 transition active:scale-95 disabled:opacity-40"
           >
             {saving ? "Guardando…" : "Guardar"}
           </button>

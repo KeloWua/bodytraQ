@@ -132,7 +132,7 @@ export default function GuideEditor({
         <button
           disabled={loadingBase}
           onClick={() => onSave(strokes)}
-          className="flex h-11 items-center gap-1.5 rounded-full bg-lime-400 px-4 text-sm font-bold text-black shadow-lg shadow-lime-400/25 transition active:scale-95"
+          className="flex h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-bold text-on-accent shadow-lg shadow-black/20 transition active:scale-95"
         >
           <IconCheck className="h-4 w-4" />
           Guardar
@@ -141,7 +141,7 @@ export default function GuideEditor({
 
       {initial.length === 0 && (
         <div className="mx-3 rounded-xl bg-zinc-900 px-3 py-2 text-xs text-zinc-300">
-          <button disabled={loadingBase} onClick={() => baseInput.current?.click()} className="min-h-11 rounded-full bg-zinc-800 px-4 font-semibold text-lime-300">
+          <button disabled={loadingBase} onClick={() => baseInput.current?.click()} className="min-h-11 rounded-full bg-zinc-800 px-4 font-semibold text-accent-strong">
             {loadingBase ? "Abriendo foto…" : temporaryBase ? "Cambiar foto base temporal" : "Elegir foto base para la primera guía"}
           </button>
           <p className="mt-1">Dibuja sobre una foto. Al guardar quedan solo las líneas: este fondo no se añade al seguimiento ni modifica el original.</p>
@@ -178,7 +178,7 @@ export default function GuideEditor({
           <button
             onClick={() => setTool("line")}
             className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition ${
-              tool === "line" ? "bg-lime-400 text-black" : "text-zinc-400"
+              tool === "line" ? "bg-accent text-on-accent" : "text-zinc-400"
             }`}
           >
             <IconLine className="h-3.5 w-3.5" />
@@ -187,7 +187,7 @@ export default function GuideEditor({
           <button
             onClick={() => setTool("path")}
             className={`flex flex-1 items-center justify-center gap-1.5 rounded-full py-2 text-xs font-semibold transition ${
-              tool === "path" ? "bg-lime-400 text-black" : "text-zinc-400"
+              tool === "path" ? "bg-accent text-on-accent" : "text-zinc-400"
             }`}
           >
             <IconBrush className="h-3.5 w-3.5" />
@@ -213,7 +213,7 @@ export default function GuideEditor({
             <button
               onClick={() => setShowBackdrop((v) => !v)}
               className={`flex flex-1 items-center justify-center gap-1 whitespace-nowrap rounded-full py-2.5 text-xs font-medium ring-1 ring-white/10 transition active:scale-95 ${
-                showBackdrop ? "bg-zinc-700 text-lime-300" : "bg-zinc-800 text-zinc-500"
+                showBackdrop ? "bg-zinc-700 text-accent-strong" : "bg-zinc-800 text-zinc-500"
               }`}
             >
               <IconPhoto className="h-3.5 w-3.5" />

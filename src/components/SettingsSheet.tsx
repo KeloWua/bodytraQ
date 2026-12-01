@@ -27,7 +27,7 @@ function Switch({
       <span className="text-sm text-zinc-200">{label}</span>
       <span
         className={`relative h-6 w-11 shrink-0 rounded-full transition-colors ${
-          checked ? "bg-lime-400" : "bg-zinc-700"
+          checked ? "bg-accent" : "bg-zinc-700"
         }`}
       >
         <span
@@ -202,7 +202,7 @@ export default function SettingsSheet({
                 key={t}
                 onClick={() => onChangeSettings({ theme: t })}
                 className={`min-h-11 flex-1 rounded-full py-2 text-sm font-semibold transition ${
-                  settings.theme === t ? "bg-lime-400 text-black" : "text-zinc-400"
+                  settings.theme === t ? "bg-accent text-on-accent" : "text-zinc-400"
                 }`}
               >
                 {t === "dark" ? "Oscuro" : "Claro"}
@@ -220,7 +220,7 @@ export default function SettingsSheet({
             onChange={(e) =>
               onChangeSettings({ height_cm: e.target.value === "" ? null : Number(e.target.value) })
             }
-            className="w-full rounded-xl bg-zinc-800/70 px-4 min-h-11 py-2.5 ring-1 ring-white/10 outline-none focus:ring-lime-400"
+            className="w-full rounded-xl bg-zinc-800/70 px-4 min-h-11 py-2.5 ring-1 ring-white/10 outline-none focus:ring-accent"
           />
           <div className="mt-3 flex rounded-full bg-zinc-800 p-1 ring-1 ring-white/10">
             {(["kg", "lb"] as const).map((u) => (
@@ -228,7 +228,7 @@ export default function SettingsSheet({
                 key={u}
                 onClick={() => onChangeSettings({ weight_unit: u })}
                 className={`min-h-11 flex-1 rounded-full py-2 text-sm font-semibold transition ${
-                  settings.weight_unit === u ? "bg-lime-400 text-black" : "text-zinc-400"
+                  settings.weight_unit === u ? "bg-accent text-on-accent" : "text-zinc-400"
                 }`}
               >
                 {u}
@@ -249,7 +249,7 @@ export default function SettingsSheet({
                   key={n}
                   onClick={() => onChangeSettings({ photos_per_view: n })}
                   className={`min-h-11 flex-1 rounded-full py-2 text-sm font-semibold transition ${
-                    settings.photos_per_view === n ? "bg-lime-400 text-black" : "text-zinc-400"
+                    settings.photos_per_view === n ? "bg-accent text-on-accent" : "text-zinc-400"
                   }`}
                 >
                   {n} foto{n > 1 ? "s" : ""}
@@ -290,7 +290,7 @@ export default function SettingsSheet({
                   onClick={() => onChangeSettings({ date_nav: v })}
                   className={`min-h-11 flex-1 rounded-full py-2 text-sm font-semibold transition ${
                     (settings.date_nav ?? "arrows") === v
-                      ? "bg-lime-400 text-black"
+                      ? "bg-accent text-on-accent"
                       : "text-zinc-400"
                   }`}
                 >
@@ -323,7 +323,7 @@ export default function SettingsSheet({
                 <span
                   className={`flex h-5 w-5 shrink-0 items-center justify-center rounded-md ring-1 transition ${
                     settings.active_view_ids.includes(v.id)
-                      ? "border-transparent bg-lime-400 text-black"
+                      ? "border-transparent bg-accent text-on-accent"
                       : "border-transparent bg-zinc-800 ring-white/15"
                   }`}
                 >
@@ -373,7 +373,7 @@ export default function SettingsSheet({
               value={newView}
               onChange={(e) => setNewView(e.target.value)}
               placeholder="Nueva vista (p. ej. Lateral)"
-              className="flex-1 rounded-xl bg-zinc-800/70 px-4 min-h-11 py-2.5 text-sm ring-1 ring-white/10 outline-none focus:ring-lime-400"
+              className="flex-1 rounded-xl bg-zinc-800/70 px-4 min-h-11 py-2.5 text-sm ring-1 ring-white/10 outline-none focus:ring-accent"
             />
             <button
               onClick={() => {
@@ -382,7 +382,7 @@ export default function SettingsSheet({
                   setNewView("");
                 }
               }}
-              className="rounded-full bg-lime-400 px-5 min-h-11 py-2.5 text-sm font-bold text-black transition active:scale-95"
+              className="rounded-full bg-accent px-5 min-h-11 py-2.5 text-sm font-bold text-on-accent transition active:scale-95"
             >
               Añadir
             </button>
@@ -446,7 +446,7 @@ export default function SettingsSheet({
                 aria-label="Contraseña de la copia"
                 value={backupPw}
                 onChange={(e) => setBackupPw(e.target.value)}
-                className="min-h-11 rounded-xl bg-zinc-800 px-3 text-sm ring-1 ring-white/10 outline-none focus:ring-lime-400"
+                className="min-h-11 rounded-xl bg-zinc-800 px-3 text-sm ring-1 ring-white/10 outline-none focus:ring-accent"
               />
               <input
                 type="password"
@@ -455,7 +455,7 @@ export default function SettingsSheet({
                 aria-label="Repite la contraseña de la copia"
                 value={backupPw2}
                 onChange={(e) => setBackupPw2(e.target.value)}
-                className="min-h-11 rounded-xl bg-zinc-800 px-3 text-sm ring-1 ring-white/10 outline-none focus:ring-lime-400"
+                className="min-h-11 rounded-xl bg-zinc-800 px-3 text-sm ring-1 ring-white/10 outline-none focus:ring-accent"
               />
               {backupPw.length > 0 && backupPwError && (
                 <p className="text-xs text-amber-400">{backupPwError}</p>
@@ -466,7 +466,7 @@ export default function SettingsSheet({
             <button
               onClick={doExport}
               disabled={busy || !!backupPwError}
-              className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-lime-400 min-h-11 py-2.5 text-sm font-bold text-black transition active:scale-95 disabled:opacity-50"
+              className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-accent min-h-11 py-2.5 text-sm font-bold text-on-accent transition active:scale-95 disabled:opacity-50"
             >
               <IconDownload className="h-4 w-4" />
               Exportar ZIP

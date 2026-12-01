@@ -252,7 +252,7 @@ export default function CameraCapture({
 
       <div ref={boxRef} className="flex min-h-0 flex-1 items-center justify-center overflow-hidden p-4">
         <div
-          className="relative overflow-hidden rounded-2xl bg-zinc-900 ring-2 ring-lime-400/30"
+          className="relative overflow-hidden rounded-2xl bg-zinc-900 ring-2 ring-accent/30"
           style={{ width: size.w, height: size.h }}
         >
           {error ? (
@@ -270,7 +270,7 @@ export default function CameraCapture({
                   stopStream();
                   onUseFile();
                 }}
-                className="rounded-full bg-lime-400 px-5 py-2.5 text-sm font-bold text-black transition active:scale-95"
+                className="rounded-full bg-accent px-5 py-2.5 text-sm font-bold text-on-accent transition active:scale-95"
               >
                 Subir o hacer foto normal
               </button>
@@ -325,7 +325,7 @@ export default function CameraCapture({
             onClick={() => setShowGuides((v) => !v)}
             aria-label="Guías"
             className={`flex items-center justify-center gap-1.5 rounded-full min-h-11 px-4 py-2.5 text-xs font-medium ring-1 ring-white/10 transition active:scale-95 ${
-              showGuides ? "bg-zinc-700 text-lime-300" : "bg-zinc-800 text-zinc-500"
+              showGuides ? "bg-zinc-700 text-accent-strong" : "bg-zinc-800 text-zinc-500"
             }`}
           >
             <IconGuides className="h-3.5 w-3.5" />
@@ -346,7 +346,7 @@ export default function CameraCapture({
                 aria-label={s === 0 ? "Sin temporizador" : `Temporizador de ${s} segundos`}
                 aria-pressed={timerSec === s}
                 className={`min-h-11 min-w-11 rounded-full px-3 py-1.5 text-xs font-semibold transition active:scale-95 disabled:opacity-40 ${
-                  timerSec === s ? "bg-zinc-700 text-lime-300" : "text-zinc-500"
+                  timerSec === s ? "bg-zinc-700 text-accent-strong" : "text-zinc-500"
                 }`}
               >
                 {`${s}s`}
@@ -371,7 +371,7 @@ export default function CameraCapture({
                 onClick={() => setRefVisible((v) => !v)}
                 aria-pressed={refVisible}
                 className={`min-h-11 rounded-full px-3 text-xs font-medium ring-1 ring-white/10 transition active:scale-95 ${
-                  refVisible ? "bg-zinc-700 text-lime-300" : "bg-zinc-800 text-zinc-500"
+                  refVisible ? "bg-zinc-700 text-accent-strong" : "bg-zinc-800 text-zinc-500"
                 }`}
               >
                 {refVisible ? "Ocultar" : "Mostrar"}
@@ -397,7 +397,7 @@ export default function CameraCapture({
               value={Math.round(refOpacity * 100)}
               onChange={(e) => setRefOpacity(Number(e.target.value) / 100)}
               aria-label="Opacidad de la foto guía"
-              className="flex-1 accent-lime-400"
+              className="flex-1 accent-accent"
             />
             <span className="w-9 text-right tabular-nums">{Math.round(refOpacity * 100)}%</span>
           </label>
@@ -409,7 +409,7 @@ export default function CameraCapture({
           className={`flex h-14 w-full items-center justify-center gap-2 rounded-full text-sm font-bold transition active:scale-95 disabled:opacity-40 ${
             countdown !== null
               ? "bg-zinc-800 text-zinc-100 ring-1 ring-white/15"
-              : "bg-lime-400 text-black shadow-lg shadow-lime-400/25"
+              : "bg-accent text-on-accent shadow-lg shadow-black/20"
           }`}
         >
           <IconCamera className="h-5 w-5" />

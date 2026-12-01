@@ -158,7 +158,7 @@ export default function PhotoAligner({
               offset_y: state.current.offsetY,
             })
           }
-          className="flex h-11 items-center gap-1.5 rounded-full bg-lime-400 px-4 text-sm font-bold text-black shadow-lg shadow-lime-400/25 transition active:scale-95"
+          className="flex h-11 items-center gap-1.5 rounded-full bg-accent px-4 text-sm font-bold text-on-accent shadow-lg shadow-black/20 transition active:scale-95"
         >
           <IconCheck className="h-4 w-4" />
           Guardar
@@ -175,7 +175,7 @@ export default function PhotoAligner({
           onPointerUp={onPointerUp}
           onPointerCancel={onPointerUp}
         >
-          <div className="h-full w-full rounded-2xl ring-2 ring-lime-400/30">
+          <div className="h-full w-full rounded-2xl ring-2 ring-accent/30">
             <AlignedPhoto
               srcUrl={previewSrc}
               transform={{
@@ -217,7 +217,7 @@ export default function PhotoAligner({
             step={0.01}
             value={scale}
             onChange={(e) => setScale(Number(e.target.value))}
-            className="flex-1 accent-lime-400"
+            className="flex-1 accent-accent"
           />
           <span className="w-11 text-right tabular-nums">{scale.toFixed(2)}x</span>
         </div>
@@ -227,7 +227,7 @@ export default function PhotoAligner({
             onClick={() => void openPicker()}
             aria-label="Elegir foto guía"
             className={`flex min-h-11 flex-1 items-center justify-center gap-1.5 rounded-full py-2.5 text-xs font-medium ring-1 ring-white/10 transition active:scale-95 ${
-              ref ? "bg-zinc-700 text-lime-300" : "bg-zinc-800 text-zinc-400"
+              ref ? "bg-zinc-700 text-accent-strong" : "bg-zinc-800 text-zinc-400"
             }`}
           >
             <IconPhoto className="h-3.5 w-3.5" />
@@ -265,7 +265,7 @@ export default function PhotoAligner({
             onClick={() => setShowGuides((v) => !v)}
             aria-label="Guías"
             className={`flex flex-1 items-center justify-center gap-1 rounded-full min-h-11 py-2.5 text-xs font-medium ring-1 ring-white/10 transition active:scale-95 ${
-              showGuides ? "bg-zinc-700 text-lime-300" : "bg-zinc-800 text-zinc-500"
+              showGuides ? "bg-zinc-700 text-accent-strong" : "bg-zinc-800 text-zinc-500"
             }`}
           >
             <IconGuides className="h-3.5 w-3.5" />
@@ -282,7 +282,7 @@ export default function PhotoAligner({
               onClick={() => setRefVisible((v) => !v)}
               aria-pressed={refVisible}
               className={`min-h-11 flex-1 rounded-full px-3 text-xs font-medium ring-1 ring-white/10 transition active:scale-95 ${
-                refVisible ? "bg-zinc-700 text-lime-300" : "bg-zinc-800 text-zinc-500"
+                refVisible ? "bg-zinc-700 text-accent-strong" : "bg-zinc-800 text-zinc-500"
               }`}
             >
               {refVisible ? "Ocultar" : "Mostrar"}
@@ -307,7 +307,7 @@ export default function PhotoAligner({
               value={Math.round(refOpacity * 100)}
               onChange={(e) => setRefOpacity(Number(e.target.value) / 100)}
               aria-label="Opacidad de la foto guía"
-              className="flex-1 accent-lime-400"
+              className="flex-1 accent-accent"
             />
             <span className="w-9 text-right tabular-nums">{Math.round(refOpacity * 100)}%</span>
           </label>
