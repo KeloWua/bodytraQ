@@ -57,6 +57,28 @@ describe("copia de seguridad", () => {
     expect((await listCheckIns()).find((c) => c.date === "2026-01-01")!.notes).toBe("inicio");
   });
 
+  it("sin bloqueo activo, la copia con contrasena no contiene nada legible", async () => {
+    await seed();
+    const { blob } = await exportBackup({ password: "solo-la-copia" });
+    const zip = await JSZip.loadAsync(blob);
+    for (const name of Object.keys(zip.files)) {
+      if (zip.files[name].dir) continue;
+      const content = await zip.files[name].async("string");
+      expect(content).not.toContain("FAKEJPEG");
+      expect(content).not.toContain("inicio");
+    }
+    // Los datos locales siguen en claro y sin proteccion
+    expect(await text(files.get((await db.photos.toArray())[0].display_path))).toMatch(/FAKEJPEG/);
+
+    await wipe();
+    expect((await importBackup(new File([blob], "c.zip"))).ok).toBe(true);
+    await expect(unlock("otra")).rejects.toThrow();
+    await unlock("solo-la-copia");
+    const p = (await db.photos.toArray())[0];
+    expect(await text(await unsealBlob(files.get(p.display_path)!))).toMatch(/FAKEJPEG/);
+    expect((await listCheckIns()).find((c) => c.date === "2026-01-01")!.notes).toBe("inicio");
+  });
+
   it("rechaza un ZIP al que le falta una foto sin tocar los datos actuales", async () => {
     await seed();
     const { blob } = await exportBackup();

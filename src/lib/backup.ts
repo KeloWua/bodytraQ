@@ -35,12 +35,23 @@ export interface ExportStats {
   trashedPhotosExcluded: number;
 }
 
-export async function exportBackup(): Promise<{ blob: Blob; stats: ExportStats }> {
+// Las copias van SIEMPRE cifradas desde la interfaz: si el perfil ya esta
+// protegido, los datos ya estan cifrados con su clave; si no, se pasa una
+// contrasena solo para la copia (opts.password). Sin ninguna de las dos se
+// exporta en claro (solo para compatibilidad y tests).
+export async function exportBackup(opts?: { password?: string }): Promise<{ blob: Blob; stats: ExportStats }> {
+  const { protectionEnabled, createBackupSealer } = await import("./crypto");
+  const sealer = !(await protectionEnabled()) && opts?.password ? await createBackupSealer(opts.password) : null;
   const allCheckIns = await db.check_ins.toArray();
   const allPhotos = await db.photos.toArray();
 
   // Excluir filas con deleted_at (papelera).
-  const activeCheckIns = allCheckIns.filter((c) => !c.deleted_at);
+  let activeCheckIns = allCheckIns.filter((c) => !c.deleted_at);
+  if (sealer) {
+    activeCheckIns = await Promise.all(
+      activeCheckIns.map(async (c) => ({ ...c, notes: await sealer.sealText(c.notes) })),
+    );
+  }
   const activePhotos = allPhotos.filter((p) => !p.deleted_at);
 
   const data: BackupData = {
@@ -50,7 +61,9 @@ export async function exportBackup(): Promise<{ blob: Blob; stats: ExportStats }
     view_profiles: await db.view_profiles.toArray(),
     check_ins: activeCheckIns,
     photos: activePhotos,
-    meta: await db.meta.toArray(),
+    meta: sealer
+      ? [...(await db.meta.toArray()).filter((r) => r.id !== "protection"), sealer.meta as unknown as MetaRow]
+      : await db.meta.toArray(),
   };
 
   const stats: ExportStats = {
@@ -66,7 +79,7 @@ export async function exportBackup(): Promise<{ blob: Blob; stats: ExportStats }
       if (seen.has(path)) continue;
       seen.add(path);
       const blob = await readBlob(path);
-      if (blob) zip.file(FILES_DIR + path, blob);
+      if (blob) zip.file(FILES_DIR + path, sealer ? await sealer.sealBlob(blob) : blob);
     }
   }
   return { blob: await zip.generateAsync({ type: "blob" }), stats };

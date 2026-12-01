@@ -97,6 +97,27 @@ export async function storageEstimate(): Promise<Quota | null> {
   }
 }
 
+// Pide al navegador que NO borre los datos de la app cuando falte espacio.
+// Chrome lo concede a PWAs instaladas o muy usadas; Safari protege mejor las
+// apps anadidas a la pantalla de inicio. Devuelve si quedo persistente.
+export async function requestPersistence(): Promise<boolean> {
+  try {
+    if (!navigator.storage?.persist) return false;
+    if (await navigator.storage.persisted()) return true;
+    return await navigator.storage.persist();
+  } catch {
+    return false;
+  }
+}
+
+export async function isPersisted(): Promise<boolean | null> {
+  try {
+    return navigator.storage?.persisted ? await navigator.storage.persisted() : null;
+  } catch {
+    return null;
+  }
+}
+
 // Cache de object URLs por path para no releer OPFS en cada render.
 const urlCache = new Map<string, string>();
 

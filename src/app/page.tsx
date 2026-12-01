@@ -21,7 +21,7 @@ import db, {
   type Stroke,
   type ViewProfile,
 } from "@/lib/db";
-import { opfsSupported, storageEstimate, sweepOrphans, objectUrl, type Quota } from "@/lib/storage";
+import { opfsSupported, storageEstimate, sweepOrphans, objectUrl, requestPersistence, type Quota } from "@/lib/storage";
 import { processImageFile } from "@/lib/images";
 import { savePhoto, updatePhotoTransform } from "@/lib/photos";
 import { nowISO, uuid } from "@/lib/utils";
@@ -47,7 +47,7 @@ type Modal =
   | { kind: "trash" }
   | { kind: "addchoice"; viewId: string }
   | { kind: "camera"; checkInId: string; viewId: string }
-  | { kind: "align"; checkInId: string; viewId: string; file: File }
+  | { kind: "align"; checkInId: string; viewId: string; file: File; fromGallery?: boolean }
   | { kind: "realign"; photo: Photo }
   | { kind: "guides"; view: ViewProfile }
   | { kind: "compare" };
@@ -90,6 +90,9 @@ export default function Page() {
   const [trashed, setTrashed] = useState<CheckIn[]>([]);
   const [undoToast, setUndoToast] = useState<UndoToast | null>(null);
   const toastCounter = useRef(0);
+  // Aviso tras subir desde la galeria: la foto original sigue alli (y quiza
+  // en iCloud/Google Fotos). Se puede silenciar para siempre.
+  const [galleryNotice, setGalleryNotice] = useState(false);
   const fileRef = useRef<HTMLInputElement>(null);
   const pendingView = useRef<string | null>(null);
 
@@ -152,6 +155,7 @@ export default function Page() {
           if (p.original_path) referenced.add(p.original_path);
         }
         await sweepOrphans(referenced);
+        if (photos.length > 0) await requestPersistence();
         setQuota(await storageEstimate());
       }
       const prot = await protectionEnabled();
@@ -171,19 +175,25 @@ export default function Page() {
     })();
   }, []);
 
-  // Autobloqueo: si la app pasa mas de 5 minutos en segundo plano, al volver
-  // pide la contrasena de nuevo.
+  // Pantalla de privacidad: al pasar a segundo plano se difumina todo, asi
+  // la miniatura del selector de apps no ensena fotos.
+  // Autobloqueo: si la app pasa mas de N minutos (Ajustes) en segundo plano,
+  // al volver pide la contrasena de nuevo.
+  const autolockMs = (settings?.autolock_minutes ?? 1) * 60 * 1000;
   useEffect(() => {
     let hiddenAt: number | null = null;
+    const root = document.documentElement;
     const onVis = () => {
       if (document.visibilityState === "hidden") {
+        root.classList.add("bt-privacy");
         hiddenAt = Date.now();
         return;
       }
+      root.classList.remove("bt-privacy");
       void (async () => {
         if (
           hiddenAt !== null &&
-          Date.now() - hiddenAt > 5 * 60 * 1000 &&
+          Date.now() - hiddenAt > autolockMs &&
           (await protectionEnabled()) &&
           hasSession()
         ) {
@@ -193,9 +203,17 @@ export default function Page() {
         hiddenAt = null;
       })();
     };
+    const onBlur = () => root.classList.add("bt-privacy");
+    const onFocus = () => root.classList.remove("bt-privacy");
     document.addEventListener("visibilitychange", onVis);
-    return () => document.removeEventListener("visibilitychange", onVis);
-  }, []);
+    window.addEventListener("pagehide", onBlur);
+    window.addEventListener("pageshow", onFocus);
+    return () => {
+      document.removeEventListener("visibilitychange", onVis);
+      window.removeEventListener("pagehide", onBlur);
+      window.removeEventListener("pageshow", onFocus);
+    };
+  }, [autolockMs]);
 
   async function handleUnlocked() {
     setLocked(false);
@@ -326,7 +344,15 @@ export default function Page() {
     });
     URL.revokeObjectURL(alignData.previewUrl);
     setAlignData(null);
+    if (modal.fromGallery) {
+      try {
+        if (localStorage.getItem("bt-gallery-notice-off") !== "1") setGalleryNotice(true);
+      } catch {
+        setGalleryNotice(true);
+      }
+    }
     setModal({ kind: "none" });
+    void requestPersistence();
     setQuota(await storageEstimate());
     await reload();
   }
@@ -497,7 +523,7 @@ export default function Page() {
           const f = e.target.files?.[0];
           e.target.value = "";
           if (f && current && pendingView.current) {
-            setModal({ kind: "align", checkInId: current.id, viewId: pendingView.current, file: f });
+            setModal({ kind: "align", checkInId: current.id, viewId: pendingView.current, file: f, fromGallery: true });
           }
         }}
       />
@@ -607,6 +633,40 @@ export default function Page() {
             >
               Deshacer
             </button>
+          </div>
+        </div>
+      )}
+
+      {galleryNotice && (
+        <div className="fixed inset-x-0 bottom-24 z-50 flex justify-center px-4 pointer-events-none">
+          <div
+            role="status"
+            className="pointer-events-auto w-full max-w-sm rounded-2xl bg-zinc-800/95 p-4 ring-1 ring-white/10 shadow-xl backdrop-blur-sm"
+          >
+            <p className="text-sm font-semibold text-zinc-100">Foto guardada en BodyTRAQ</p>
+            <p className="mt-1 text-xs leading-relaxed text-zinc-400">
+              La original sigue en la galería de tu móvil y puede que también en iCloud o Google Fotos.
+              Si no quieres que esté ahí, bórrala de la galería y de su papelera.
+            </p>
+            <div className="mt-3 flex gap-2">
+              <button
+                onClick={() => setGalleryNotice(false)}
+                className="min-h-11 flex-1 rounded-full bg-lime-400 px-4 text-sm font-bold text-black transition active:scale-95"
+              >
+                Entendido
+              </button>
+              <button
+                onClick={() => {
+                  try {
+                    localStorage.setItem("bt-gallery-notice-off", "1");
+                  } catch {}
+                  setGalleryNotice(false);
+                }}
+                className="min-h-11 flex-1 rounded-full bg-zinc-700 px-4 text-sm font-medium text-zinc-200 transition active:scale-95"
+              >
+                No volver a avisar
+              </button>
+            </div>
           </div>
         </div>
       )}

@@ -76,7 +76,7 @@ export default function SecuritySection({
               autoComplete="new-password"
               value={pw1}
               onChange={(e) => setPw1(e.target.value)}
-              placeholder="Contraseña (mín. 6 caracteres)"
+              placeholder="Contraseña (mín. 8 caracteres)"
               className={inputCls}
             />
             <input
@@ -109,7 +109,7 @@ export default function SecuritySection({
               </span>
             </button>
             <button
-              disabled={busy || pw1.length < 6 || pw1 !== pw2 || !understood}
+              disabled={busy || pw1.length < 8 || pw1 !== pw2 || !understood}
               onClick={() => void run(() => enableProtection(pw1), "Protección activada. Tus fotos y notas ya están cifradas.")}
               className="w-full rounded-full bg-lime-400 min-h-11 py-2.5 text-sm font-bold text-black transition active:scale-95 disabled:opacity-50"
             >
@@ -150,7 +150,7 @@ export default function SecuritySection({
               autoComplete="new-password"
               value={pw1}
               onChange={(e) => setPw1(e.target.value)}
-              placeholder="Nueva contraseña (mín. 6)"
+              placeholder="Nueva contraseña (mín. 8)"
               className={inputCls}
             />
             <input
@@ -162,7 +162,7 @@ export default function SecuritySection({
               className={inputCls}
             />
             <button
-              disabled={busy || !pwOld || pw1.length < 6 || pw1 !== pw2}
+              disabled={busy || !pwOld || pw1.length < 8 || pw1 !== pw2}
               onClick={() => void run(() => changePassword(pwOld, pw1), "Contraseña cambiada y datos recifrados.")}
               className="w-full rounded-full bg-zinc-800 min-h-11 py-2.5 text-sm font-medium ring-1 ring-white/10 transition active:scale-95 disabled:opacity-50"
             >

@@ -16,6 +16,8 @@ export interface Settings {
   schema_version: number;
   theme: "dark" | "light";
   date_nav?: "arrows" | "slider";
+  // Minutos en segundo plano antes de pedir la contrasena (si hay bloqueo).
+  autolock_minutes?: 1 | 5 | 15;
 }
 
 export interface ViewProfile {
@@ -150,6 +152,7 @@ export function defaultSettings(): Settings {
     schema_version: SCHEMA_VERSION,
     theme: "dark",
     date_nav: "arrows",
+    autolock_minutes: 1,
   };
 }
 
@@ -208,7 +211,10 @@ export async function getSettings(): Promise<Settings> {
   // Migracion perezosa de date_nav: si falta o no es valido, usar "arrows".
   const rawDateNav = s.date_nav;
   const dateNav = (rawDateNav === "slider" ? "slider" : "arrows") as "arrows" | "slider";
-  return { ...s, photos_per_view: ppv, theme, date_nav: dateNav };
+  // Migracion perezosa del autobloqueo (antes fijo en 5 min).
+  const al = s.autolock_minutes;
+  const autolock = al === 1 || al === 5 || al === 15 ? al : 1;
+  return { ...s, photos_per_view: ppv, theme, date_nav: dateNav, autolock_minutes: autolock };
 }
 
 export async function activeViews(): Promise<ViewProfile[]> {

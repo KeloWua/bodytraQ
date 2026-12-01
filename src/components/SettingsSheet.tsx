@@ -1,7 +1,7 @@
 "use client";
 
-import { opfsReason } from "@/lib/storage";
-import { useRef, useState } from "react";
+import { opfsReason, isPersisted } from "@/lib/storage";
+import { useEffect, useRef, useState } from "react";
 import type { Settings, ViewProfile, CheckIn } from "@/lib/db";
 import type { Quota } from "@/lib/storage";
 import { importBackup, exportBackup } from "@/lib/backup";
@@ -90,12 +90,29 @@ export default function SettingsSheet({
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState<string | null>(null);
   const importRef = useRef<HTMLInputElement>(null);
+  const [backupPw, setBackupPw] = useState("");
+  const [persisted, setPersisted] = useState<boolean | null>(null);
+  useEffect(() => {
+    void isPersisted().then(setPersisted);
+  }, []);
+  const [backupPw2, setBackupPw2] = useState("");
+  // Sin bloqueo activo, la copia se cifra con una contrasena propia.
+  const backupPwError = protection
+    ? null
+    : backupPw.length < 8
+      ? "Mínimo 8 caracteres."
+      : backupPw !== backupPw2
+        ? "Las contraseñas no coinciden."
+        : null;
 
   async function doExport() {
+    if (backupPwError) return;
     setBusy(true);
     setMessage(null);
     try {
-      const { blob, stats } = await exportBackup();
+      const { blob, stats } = await exportBackup(protection ? undefined : { password: backupPw });
+      setBackupPw("");
+      setBackupPw2("");
       const url = URL.createObjectURL(blob);
       const a = document.createElement("a");
       a.href = url;
@@ -373,6 +390,24 @@ export default function SettingsSheet({
         </Section>
 
         <SecuritySection enabled={protection} onLocked={onLocked} onChanged={onSecurityChanged} />
+        {protection && (
+          <div className="-mt-2 mb-4 px-1">
+            <label className="flex min-h-11 items-center justify-between gap-3 text-sm text-zinc-200">
+              Pedir contraseña tras salir de la app
+              <select
+                value={settings.autolock_minutes}
+                onChange={(e) =>
+                  onChangeSettings({ autolock_minutes: Number(e.target.value) as 1 | 5 | 15 })
+                }
+                className="min-h-11 rounded-xl bg-zinc-800 px-3 text-sm ring-1 ring-white/10"
+              >
+                <option value={1}>1 minuto</option>
+                <option value={5}>5 minutos</option>
+                <option value={15}>15 minutos</option>
+              </select>
+            </label>
+          </div>
+        )}
 
         <Section title="Papelera">
           <button
@@ -399,13 +434,38 @@ export default function SettingsSheet({
             papelera no se incluye). Guárdalo fuera del
             dispositivo: el navegador puede purgar el almacenamiento local.{" "}
             {protection
-              ? "La copia va cifrada con tu contraseña (se abre con ella al importarla)."
-              : "La copia NO va cifrada: actívala en Seguridad si quieres que lo esté."}
+              ? "La copia va cifrada con tu contraseña de bloqueo: sin ella nadie puede ver las fotos."
+              : "La copia siempre va cifrada: elige una contraseña para ella. Sin esa contraseña nadie (ni tú) podrá abrirla, así que guárdala en un gestor de contraseñas."}
           </p>
+          {!protection && (
+            <div className="mb-3 grid gap-2">
+              <input
+                type="password"
+                autoComplete="new-password"
+                placeholder="Contraseña de la copia"
+                aria-label="Contraseña de la copia"
+                value={backupPw}
+                onChange={(e) => setBackupPw(e.target.value)}
+                className="min-h-11 rounded-xl bg-zinc-800 px-3 text-sm ring-1 ring-white/10 outline-none focus:ring-lime-400"
+              />
+              <input
+                type="password"
+                autoComplete="new-password"
+                placeholder="Repite la contraseña"
+                aria-label="Repite la contraseña de la copia"
+                value={backupPw2}
+                onChange={(e) => setBackupPw2(e.target.value)}
+                className="min-h-11 rounded-xl bg-zinc-800 px-3 text-sm ring-1 ring-white/10 outline-none focus:ring-lime-400"
+              />
+              {backupPw.length > 0 && backupPwError && (
+                <p className="text-xs text-amber-400">{backupPwError}</p>
+              )}
+            </div>
+          )}
           <div className="flex gap-2">
             <button
               onClick={doExport}
-              disabled={busy}
+              disabled={busy || !!backupPwError}
               className="flex flex-1 items-center justify-center gap-1.5 rounded-full bg-lime-400 min-h-11 py-2.5 text-sm font-bold text-black transition active:scale-95 disabled:opacity-50"
             >
               <IconDownload className="h-4 w-4" />
@@ -437,6 +497,8 @@ export default function SettingsSheet({
         <section className="px-1 text-xs text-zinc-500">
           <p>
             Almacenamiento: {storageOk ? "OPFS (privado del navegador)" : `sin OPFS (${opfsReason() || "?"})`}
+            {persisted === true && " · protegido contra borrado ✔"}
+            {persisted === false && " · el navegador podría borrarlo si falta espacio: instala la app y haz copias"}
             {uso !== null && limite !== null ? ` · usado ${uso} de ~${limite}` : ""}
           </p>
           <p className="mt-1">Todo se guarda solo en este dispositivo.</p>

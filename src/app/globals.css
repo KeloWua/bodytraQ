@@ -90,3 +90,9 @@ html.light input[type="number"],
 html.light textarea {
   color-scheme: light;
 }
+
+/* Pantalla de privacidad: al salir de la app se difumina todo para que la
+   miniatura del selector de apps no muestre fotos. */
+html.bt-privacy body > * {
+  filter: blur(28px);
+}
