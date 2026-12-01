@@ -5,7 +5,11 @@
   "scripts": {
     "dev": "next dev",
     "build": "next build && node scripts/version-sw.mjs",
-    "start": "next start"
+    "start": "next start",
+    "typecheck": "tsc --noEmit",
+    "test": "vitest run",
+    "check:privacy": "node scripts/check-privacy.mjs",
+    "check": "npm run check:privacy && npm run typecheck && npm test && npm run build"
   },
   "dependencies": {
     "dexie": "^4.0.11",
@@ -20,7 +24,9 @@
     "@types/node": "^22.15.0",
     "@types/react": "^19.1.0",
     "@types/react-dom": "^19.1.0",
+    "fake-indexeddb": "^6.2.8",
     "tailwindcss": "^4.1.0",
-    "typescript": "^5.8.0"
+    "typescript": "^5.8.0",
+    "vitest": "^3.2.7"
   }
 }
