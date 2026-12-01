@@ -1,5 +1,7 @@
 "use client";
 
+import HealthBanner from "@/components/HealthBanner";
+import { useDataHealth } from "@/lib/useDataHealth";
 import { useCallback, useEffect, useRef, useState } from "react";
 import db, {
   activeViews,
@@ -93,6 +95,8 @@ export default function Page() {
   // Aviso tras subir desde la galeria: la foto original sigue alli (y quiza
   // en iCloud/Google Fotos). Se puede silenciar para siempre.
   const [galleryNotice, setGalleryNotice] = useState(false);
+  // "Tus datos a salvo": se recalcula al cerrar modales y al cambiar datos.
+  const health = useDataHealth([modal.kind, checkIns.length, refreshKey, locked]);
   const fileRef = useRef<HTMLInputElement>(null);
   const pendingView = useRef<string | null>(null);
 
@@ -416,6 +420,9 @@ export default function Page() {
   return (
     <div className="flex min-h-dvh flex-col">
       <div className="flex-1 flex flex-col">
+        {tab === "fotos" && !locked && checkIns.length > 0 && (
+          <HealthBanner items={health.items} onOpen={() => setModal({ kind: "settings" })} />
+        )}
         {tab === "fotos" && (
           <Timeline
             settings={settings}

@@ -2,6 +2,14 @@
 
 Registro corto de decisiones para no volver a discutirlas. La más reciente va arriba.
 
+## 2026-12-01 — Datos a salvo, análisis y consejos
+
+- **"Tus datos a salvo"** en Ajustes: integridad, copia, instalación, protección contra borrado y bloqueo, cada uno explicado. En Fotos solo se muestra el aviso más importante, y se puede posponer 3 días.
+- **Recordatorio de copia** a los 14 días. La fecha de la última copia se guarda en `meta` (id `backup`).
+- **Integridad:** si una foto registrada no tiene su archivo, se avisa y se propone importar la copia. Nunca se borra el registro automáticamente.
+- **El barrido de huérfanos no borra nada** si la base de datos no referencia ningún archivo (probable pérdida de la base de datos).
+- **Análisis:** tendencia con media de 7 días (solo peso, con 4 o más registros), ritmo semanal por regresión (3 o más registros en 10 o más días), constancia y cambios de medidas. Consejos según los propios datos, con aviso de que son orientativos y no consejo médico.
+
 ## 2026-12-01 — Integración y rediseño
 
 - **Integración:** `pwa-mvp` recibe la punta `proto/var-medidas`, que ya contenía barra inferior, cámara, comparar, evolución, papelera, vistas 1–4, foto guía e importación. Se rescatan las notas en el timeline (`feat/notas-visibles-timeline` + `fix/notas-timeline-legibilidad`). Sus scripts de prueba sueltos se sustituyen por Vitest.

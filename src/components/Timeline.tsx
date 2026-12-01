@@ -7,6 +7,9 @@ import { objectUrl } from "@/lib/storage";
 import { bmi, fmtDate, kgToLb, spansMultipleYears , MEASUREMENT_FIELDS} from "@/lib/utils";
 import AlignedPhoto from "./AlignedPhoto";
 import {
+  IconShield,
+  IconLock,
+  IconDownload,
   IconCamera,
   IconChevronL,
   IconChevronR,
@@ -175,6 +178,23 @@ export default function Timeline({
             Crea tu primer registro con fecha y peso, y sube tus fotos alineadas.
           </p>
         </div>
+        <ul className="mx-auto max-w-xs space-y-2 text-left text-xs leading-relaxed text-zinc-400">
+          <li className="flex gap-2">
+            <IconShield className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+            <span>
+              <strong className="font-semibold text-zinc-200">Tus fotos no salen de este dispositivo.</strong> No hay
+              cuentas ni servidores: nadie más puede verlas.
+            </span>
+          </li>
+          <li className="flex gap-2">
+            <IconLock className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+            <span>Puedes cifrarlas con contraseña en Ajustes → Seguridad.</span>
+          </li>
+          <li className="flex gap-2">
+            <IconDownload className="mt-0.5 h-4 w-4 shrink-0 text-accent" />
+            <span>Como solo están aquí, exporta copias de vez en cuando para no perderlas nunca.</span>
+          </li>
+        </ul>
         <button
           onClick={onNewCheckIn}
           className="rounded-full bg-accent px-8 py-3.5 font-semibold text-on-accent shadow-lg shadow-black/20 transition active:scale-95"
