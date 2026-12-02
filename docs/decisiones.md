@@ -2,6 +2,13 @@
 
 Registro corto de decisiones para no volver a discutirlas. La más reciente va arriba.
 
+## 2026-12-02 — Compartir y timelapse
+
+- **Todo se compone en el dispositivo** (canvas + MediaRecorder). Sin servidores ni librerías externas, compatible con la CSP. Solo sale lo que el usuario envía con el menú Compartir del sistema, o lo que guarda.
+- **Datos opcionales:** fecha, semana, peso, cambio desde el inicio y marca. **El peso y el cambio van apagados por defecto** por ser datos sensibles. La elección se recuerda (`bt-share-opts`).
+- **Tapar cara:** pixela la franja superior con altura ajustable. Se usa pixelado y no `ctx.filter` porque este no funciona en todos los Safari.
+- **Timelapse:** MP4 si el navegador lo permite (si no, WebM), a 720×960, con fundido. Solo hay 2 fotogramas en memoria a la vez para que funcione con cientos de registros en el móvil.
+
 ## 2026-12-02 — Inicio más visual
 
 - **Cabecera de Fotos:** fecha en grande, «Semana N» del seguimiento y el peso con su cambio respecto al registro anterior y desde el inicio. Los cambios se muestran neutros (sin verde/rojo): bajar no siempre es el objetivo.

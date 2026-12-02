@@ -37,6 +37,7 @@ import PhotoAligner from "@/components/PhotoAligner";
 import GuideEditor from "@/components/GuideEditor";
 import CameraCapture from "@/components/CameraCapture";
 import CompareSheet from "@/components/CompareSheet";
+import ShareSheet, { type ShareMode } from "@/components/ShareSheet";
 import BottomNav from "@/components/BottomNav";
 import DateSlider from "@/components/DateSlider";
 import EvolutionView from "@/components/EvolutionView";
@@ -55,7 +56,8 @@ type Modal =
   | { kind: "align"; checkInId: string; viewId: string; file: File; fromGallery?: boolean; session?: Session }
   | { kind: "realign"; photo: Photo }
   | { kind: "guides"; view: ViewProfile }
-  | { kind: "compare" };
+  | { kind: "compare" }
+  | { kind: "share"; mode: ShareMode; index?: number };
 
 // Toast de deshacer tras mover a papelera.
 interface UndoToast {
@@ -520,6 +522,7 @@ export default function Page() {
             onEditCheckIn={() => current && setModal({ kind: "checkin", editing: current })}
             onMoveToTrash={(id) => current && current.id === id && handleMoveToTrash(id)}
             onOpenSettings={() => setModal({ kind: "settings" })}
+            onShare={() => setModal({ kind: "share", mode: "foto", index })}
             refreshKey={refreshKey}
           />
         )}
@@ -529,6 +532,7 @@ export default function Page() {
             settings={settings}
             views={views}
             onCompare={() => setModal({ kind: "compare" })}
+            onShare={(mode) => setModal({ kind: "share", mode })}
           />
         )}
       </div>
@@ -955,6 +959,17 @@ export default function Page() {
             setRefreshKey((k) => k + 1);
           }}
           onCancel={() => setModal({ kind: "settings" })}
+        />
+      )}
+
+      {modal.kind === "share" && (
+        <ShareSheet
+          views={views}
+          checkIns={checkIns}
+          settings={settings}
+          initialMode={modal.mode}
+          initialIndex={modal.index}
+          onClose={() => setModal({ kind: "none" })}
         />
       )}
 

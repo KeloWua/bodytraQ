@@ -530,3 +530,9 @@ export async function firstAndLastPhotos(
   }
   return null;
 }
+
+// Fotos de una vista, por registro (para compartir y timelapse).
+export async function photosForView(viewId: string): Promise<Map<string, Photo>> {
+  const rows = await db.photos.where("view_profile_id").equals(viewId).filter((p) => !p.deleted_at).toArray();
+  return new Map(rows.map((p) => [p.check_in_id, p]));
+}
