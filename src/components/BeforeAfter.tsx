@@ -7,7 +7,7 @@ import { objectUrl } from "@/lib/storage";
 import { daysBetween, fmtDelta } from "@/lib/insights";
 import { kgToLb } from "@/lib/utils";
 import AlignedPhoto from "./AlignedPhoto";
-import { IconCompare } from "./icons";
+import { IconCompare, IconFilm, IconShare } from "./icons";
 
 type Side = { photo: Photo; checkIn: CheckIn; url: string | null };
 
@@ -30,11 +30,13 @@ export default function BeforeAfter({
   views,
   settings,
   onCompare,
+  onShare,
 }: {
   checkIns: CheckIn[];
   views: ViewProfile[];
   settings: Settings;
   onCompare: () => void;
+  onShare: (mode: "antes" | "timelapse") => void;
 }) {
   const [data, setData] = useState<{ viewName: string; a: Side; b: Side } | null>(null);
 
@@ -111,6 +113,22 @@ export default function BeforeAfter({
       <div className="grid grid-cols-2 gap-2">
         {side(data.a, "Antes")}
         {side(data.b, "Ahora")}
+      </div>
+      <div className="mt-3 grid grid-cols-2 gap-2">
+        <button
+          onClick={() => onShare("timelapse")}
+          className="flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-zinc-800 text-xs font-semibold text-zinc-100 ring-1 ring-white/10 transition active:scale-95"
+        >
+          <IconFilm className="h-4 w-4" />
+          Timelapse
+        </button>
+        <button
+          onClick={() => onShare("antes")}
+          className="flex min-h-11 items-center justify-center gap-1.5 rounded-full bg-zinc-800 text-xs font-semibold text-zinc-100 ring-1 ring-white/10 transition active:scale-95"
+        >
+          <IconShare className="h-4 w-4" />
+          Compartir
+        </button>
       </div>
     </section>
   );

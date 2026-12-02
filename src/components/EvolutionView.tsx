@@ -32,11 +32,13 @@ export default function EvolutionView({
   settings,
   views,
   onCompare,
+  onShare,
 }: {
   checkIns: CheckIn[];
   settings: Settings;
   views: ViewProfile[];
   onCompare: () => void;
+  onShare: (mode: "antes" | "timelapse") => void;
 }) {
   const [range, setRange] = useState<RangeKey>("Todo");
   const [metric, setMetric] = useState<MetricKey>("weight");
@@ -119,7 +121,7 @@ export default function EvolutionView({
     <div className="flex min-h-full flex-col px-4 pt-6 pb-4">
       <h2 className="mb-4 text-xl font-bold tracking-tight">Evolución</h2>
 
-      <BeforeAfter checkIns={checkIns} views={views} settings={settings} onCompare={onCompare} />
+      <BeforeAfter checkIns={checkIns} views={views} settings={settings} onCompare={onCompare} onShare={onShare} />
 
       {/* Selector de métrica */}
       <div className="mb-3 flex flex-wrap gap-2">

@@ -18,6 +18,7 @@ import {
   IconGuides,
   IconPencil,
   IconTrash,
+  IconShare,
 } from "./icons";
 
 function parseGuides(json: string) {
@@ -50,6 +51,7 @@ export default function Timeline({
   onEditCheckIn,
   onMoveToTrash,
   onOpenSettings,
+  onShare,
   refreshKey,
 }: {
   settings: Settings;
@@ -65,6 +67,7 @@ export default function Timeline({
   onEditCheckIn: () => void;
   onMoveToTrash: (id: string) => void;
   onOpenSettings: () => void;
+  onShare?: () => void;
   refreshKey: number;
 }) {
   const clampCount = (n: number, total: number) =>
@@ -266,6 +269,16 @@ export default function Timeline({
               <IconPencil className="h-3.5 w-3.5" />
               Editar
             </button>
+            {onShare && (
+              <button
+                onClick={onShare}
+                aria-label="Compartir"
+                title="Compartir"
+                className="flex h-11 w-11 shrink-0 items-center justify-center rounded-full bg-zinc-900 text-zinc-300 ring-1 ring-white/10 transition active:scale-95"
+              >
+                <IconShare className="h-4 w-4" />
+              </button>
+            )}
             <button
               onClick={() => {
                 if (current && window.confirm("¿Mover este registro a la papelera?")) {

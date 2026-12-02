@@ -126,3 +126,17 @@ describe("contexto del registro", () => {
     expect([fmtDelta(-1.1), fmtDelta(0.4), fmtDelta(0.01)]).toEqual(["−1,1", "+0,4", "±0"]);
   });
 });
+
+describe("compartir: texto de la imagen", () => {
+  it("solo muestra lo que eliges; el peso va apagado por defecto", async () => {
+    const { captionFor, DEFAULT_SHARE } = await import("../src/lib/share");
+    const data = [ci("2026-01-01", 84), ci("2026-01-20", 82.9)];
+    const def = captionFor(data, 1, DEFAULT_SHARE, "kg");
+    expect(def.main).toBeNull();
+    expect(def.details.join(" | ")).toMatch(/20 ene 2026 \| Semana 3/);
+    const all = captionFor(data, 1, { ...DEFAULT_SHARE, weight: true, change: true, date: false, week: false }, "kg");
+    expect(all).toEqual({ main: "82,9 kg", details: ["−1,1 kg desde el inicio"] });
+    const none = captionFor(data, 1, { ...DEFAULT_SHARE, date: false, week: false }, "kg");
+    expect(none).toEqual({ main: null, details: [] });
+  });
+});
